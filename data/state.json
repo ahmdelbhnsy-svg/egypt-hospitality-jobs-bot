@@ -1,4 +1,5 @@
 {
  "telegram_offset": 392408316,
- "last_crawl_at": "2026-12-27T20:08:04+00:00"
+ "last_crawl_at": "2026-12-27T21:31:55+00:00",
+ "http_etags": "{\"https://www.dailynewsegypt.com/feed/\": \"W/\\\"bf6b332efd1b9363eb63b0ab1539f7f7\\\"\", \"https://www.egyptindependent.com/feed/\": \"W/\\\"accd48fd94ae9c43d5f8f123b61bbd75\\\"\", \"https://www.alborsaanews.com/feed\": \"\\\"4ced0f51fbc6add77fb97de7da89e321\\\"\", \"https://www.amwalalghad.com/feed\": \"W/\\\"788841b861f06c4bddb70f0e11691464\\\"\", \"https://skift.com/feed/\": \"W/\\\"8d6e5ddace729c53bc17e92f19e33767\\\"\"}"
 }
