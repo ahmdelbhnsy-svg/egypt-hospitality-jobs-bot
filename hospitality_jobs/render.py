@@ -303,6 +303,7 @@ LINKS_TEXT["both"] = LINKS_TEXT["ar"] + "\n\n" + LINKS_TEXT["en"].split("\n", 1)
 LINKS = [
     ("LinkedIn", "https://www.linkedin.com/company/egypthospitality/"),
     ("Facebook", "https://www.facebook.com/egypthospitality"),
+    ("X", "https://x.com/egyhospitality?s=11"),
     ("Telegram", "https://t.me/EgyptHospitality1"),
     ("WhatsApp Channel", "https://whatsapp.com/channel/0029VaD4MeT0wajoKplCMc02"),
     ("WhatsApp · HR", "https://chat.whatsapp.com/FFo2Savn2LPYKhZIvH3dEqN"),
