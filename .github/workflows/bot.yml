@@ -28,7 +28,7 @@ jobs:
           OWNER_CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
           MODE: ${{ vars.MODE || 'test' }}
           FEEDS: "jobs,news"
-          CRAWL_INTERVAL_MINUTES: "20"
+          CRAWL_INTERVAL_MINUTES: "10"
           LOCAL_STORE_DIR: "data"
           WEBHOOK_MODE: "1"
           WORKER_URL: "https://egypt-hospitality-bot.ahmd-elbhnsy.workers.dev"
