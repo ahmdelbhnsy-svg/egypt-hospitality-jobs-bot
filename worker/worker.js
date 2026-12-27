@@ -177,7 +177,29 @@ async function handleUpdate(env, update) {
   await tg(env, "sendMessage", { chat_id: chatId, text: pick(TEXT.help, lang), parse_mode: "HTML" });
 }
 
+
+// The collection run lives in GitHub Actions (Python). GitHub's own scheduler
+// never fired the 5-minute cron on this repo, so the Worker's cron trigger
+// starts the run instead.
+async function startCrawlRun(env) {
+  if (!env.GH_TOKEN) return "no token";
+  const r = await fetch("https://api.github.com/repos/ahmdelbhnsy-svg/egypt-hospitality-jobs-bot/actions/workflows/bot.yml/dispatches", {
+    method: "POST",
+    headers: {
+      authorization: "Bearer " + env.GH_TOKEN,
+      accept: "application/vnd.github+json",
+      "user-agent": "egypt-hospitality-bot",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ ref: "main" }),
+  });
+  return "dispatch " + r.status;
+}
+
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(startCrawlRun(env));
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
 
