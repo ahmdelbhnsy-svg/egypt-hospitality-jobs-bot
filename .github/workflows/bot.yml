@@ -32,6 +32,9 @@ jobs:
           FEEDS: "jobs,news"
           CRAWL_INTERVAL_MINUTES: "20"
           LOCAL_STORE_DIR: "data"
+          WEBHOOK_MODE: "1"
+          WORKER_URL: "https://egypt-hospitality-bot.ahmd-elbhnsy.workers.dev"
+          SHARED_SECRET: ${{ secrets.SHARED_SECRET }}
         run: python -m hospitality_jobs.bot
 
       - name: Save state

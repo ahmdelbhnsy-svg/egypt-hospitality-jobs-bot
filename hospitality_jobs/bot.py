@@ -14,6 +14,7 @@ import json
 import os
 import sys
 import time
+import urllib.request
 from datetime import datetime, timezone
 
 from . import http, news, render, sources
@@ -44,6 +45,46 @@ class Config:
         self.updates_only = os.environ.get("UPDATES_ONLY", "").strip() in ("1", "true")
         self.feeds = [f.strip() for f in
                       os.environ.get("FEEDS", "jobs,news").split(",") if f.strip()]
+        # The Cloudflare Worker owns the Telegram webhook, so this run must not
+        # touch it: deleting the webhook would cut the bot off from the people
+        # pressing its buttons. Subscribers live in the Worker's KV store and
+        # are pulled in before anything is sent.
+        self.webhook_mode = os.environ.get("WEBHOOK_MODE", "1").strip() in ("1", "true", "yes")
+        self.worker_url = os.environ.get("WORKER_URL", "").strip()
+        self.worker_secret = os.environ.get("SHARED_SECRET", "").strip()
+
+
+def sync_worker_subscribers(bot, store, config):
+    """Pull the subscriber list the Worker keeps in KV into this run's store."""
+    if not (config.worker_url and config.worker_secret):
+        log("subscriber sync skipped: no WORKER_URL/SHARED_SECRET")
+        return
+    url = config.worker_url.rstrip("/") + "/subs"
+    try:
+        request = urllib.request.Request(url, headers={"x-bot-secret": config.worker_secret,
+                                                      "User-Agent": "egypt-hospitality-bot/1.0"})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:  # never block a run on the sync
+        log("subscriber sync failed: %s" % exc)
+        return
+    live = {}
+    for entry in payload.get("subscribers") or []:
+        chat_id = str(entry.get("chat_id") or "")
+        if not chat_id:
+            continue
+        live[chat_id] = entry
+        store.upsert_subscriber(chat_id)
+        if entry.get("lang"):
+            store.set_lang(chat_id, entry["lang"])
+        store.set_preference(chat_id, "jobs", entry.get("jobs_on", True))
+        store.set_preference(chat_id, "news", entry.get("news_on", True))
+    local = getattr(store, "subs", None)
+    if isinstance(local, dict):
+        for chat_id in list(local.keys()):
+            if chat_id not in live:
+                store.deactivate(chat_id)
+    log("subscribers synced from worker: %d" % len(live))
 
 
 # ------------------------------------------------------------------ replies ---
@@ -355,11 +396,15 @@ def main():
         try:
             me = bot.me()
             log("bot: @%s" % me.get("username"))
-            bot.delete_webhook()
+            if not config.webhook_mode:
+                bot.delete_webhook()
         except TelegramError as exc:
             log("telegram check failed: %s" % exc)
 
-    handle_updates(bot, store, config)
+    if config.webhook_mode:
+        sync_worker_subscribers(bot, store, config)
+    else:
+        handle_updates(bot, store, config)
     if config.updates_only:
         return 0
 
