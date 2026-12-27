@@ -1,0 +1,12 @@
+name = "egypt-hospitality-bot"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Bindings are managed in the Cloudflare dashboard:
+#   SUBS          -> Workers KV namespace that holds the subscriber list
+#   BOT_TOKEN     -> secret, the Telegram bot token
+#   WEBHOOK_SECRET-> secret, checked against Telegram's secret_token header
+#   SHARED_SECRET -> secret, lets the scheduled crawl read GET /subs
+
+[observability]
+enabled = true
