@@ -13,7 +13,7 @@ from .models import norm
 
 FEEDS = [
     # (source id, url, language, requires_egypt_mention)
-    ("dailynewsegypt", "https://www.dailynewsegypt.com/feed/", "en", False),
+    ("dailynewsegypt", "https://dailynewsegypt.com/feed/", "en", False),
     ("egyptindependent", "https://www.egyptindependent.com/feed/", "en", False),
     ("alborsa", "https://www.alborsaanews.com/feed", "ar", False),
     ("hapijournal", "https://www.hapijournal.com/feed/", "ar", False),
