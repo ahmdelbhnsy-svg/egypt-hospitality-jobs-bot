@@ -16,6 +16,7 @@ import sys
 import time
 import urllib.request
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from . import http, news, render, sources
 from .arabic import days_ago
@@ -24,6 +25,13 @@ from .telegram import Telegram, TelegramError
 
 MAX_JOBS_PER_RUN = 6
 MAX_NEWS_PER_RUN = 4
+# Pacing for the channel: at most CHANNEL_DAILY_CAP posts a day in total, of
+# which at most CHANNEL_BACKLOG_PER_DAY may be older roles, and backlog posts
+# are spaced at least CHANNEL_BACKLOG_GAP_MINUTES apart so they trickle through
+# the day instead of arriving in a burst. Newly found roles always go first.
+CHANNEL_DAILY_CAP = 9
+CHANNEL_BACKLOG_PER_DAY = 5
+CHANNEL_BACKLOG_GAP_MINUTES = 90
 MAX_ITEM_AGE_DAYS = 7
 LANGS = ("ar", "en", "both")
 
@@ -300,35 +308,65 @@ def recipients(store, config, feed):
     return store.active_subscribers(feed)
 
 
+def channel_budget(store):
+    """Return (today, posts left today, backlog posts left, minutes since last post)."""
+    today = datetime.now(ZoneInfo("Africa/Cairo")).strftime("%Y-%m-%d")
+    count = int(store.get_state("channel_count") or 0)
+    backlog = int(store.get_state("channel_backlog_count") or 0)
+    if store.get_state("channel_day") != today:
+        count = 0
+        backlog = 0
+    gap = 10 ** 6
+    last = store.get_state("channel_last_at") or ""
+    if last:
+        try:
+            gap = (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds() / 60.0
+        except ValueError:
+            gap = 10 ** 6
+    return today, max(0, CHANNEL_DAILY_CAP - count), max(0, CHANNEL_BACKLOG_PER_DAY - backlog), gap
+
+
 def post_channel(bot, store, config, kind, limit, renderer):
-    """Publish new items to the channel once each, always bilingual."""
+    """Publish one item to the channel, paced and capped for the day."""
     if not config.channel:
+        return 0
+    today, room, backlog_room, gap = channel_budget(store)
+    if room <= 0:
+        log("channel: daily cap of %d reached" % CHANNEL_DAILY_CAP)
         return 0
     pending = store.pending_channel(kind, limit=500)
     # Freeze line: everything found before channel_since stays pending in the
     # store but is not published, so an old backlog never floods the channel.
     cutoff = store.get_state("channel_since") or ""
-    if cutoff:
-        pending = [item for item in pending
-                   if (item.get("first_seen") or "") >= cutoff]
-    pending = pending[:limit]
-    if not pending:
+    fresh = [i for i in pending if cutoff and (i.get("first_seen") or "") >= cutoff]
+    backlog = [i for i in pending if not (cutoff and (i.get("first_seen") or "") >= cutoff)]
+    if fresh:
+        chosen, is_backlog = fresh[:1], False
+    elif backlog and backlog_room > 0 and gap >= CHANNEL_BACKLOG_GAP_MINUTES:
+        chosen, is_backlog = backlog[:1], True
+    else:
         return 0
     if config.dry_run or bot is None:
-        log("DRY-RUN channel %s: %d items" % (kind, len(pending)))
-        store.mark_channel([item["uid"] for item in pending])
-        return len(pending)
+        log("DRY-RUN channel %s: would post %s" % (kind, chosen[0].get("title")))
+        return 0
     posted = []
-    for item in pending:
+    for item in chosen:
         try:
             bot.send(config.channel, renderer(item, "both"))
             posted.append(item["uid"])
-            time.sleep(0.4)
         except TelegramError as exc:
             log("channel %s post failed: %s" % (kind, exc))
             break
+    if not posted:
+        return 0
     store.mark_channel(posted)
-    log("channel: %d %s items posted" % (len(posted), kind))
+    store.set_state("channel_day", today)
+    store.set_state("channel_count", CHANNEL_DAILY_CAP - room + len(posted))
+    store.set_state("channel_backlog_count", CHANNEL_BACKLOG_PER_DAY - backlog_room + (len(posted) if is_backlog else 0))
+    store.set_state("channel_last_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    log("channel: %d %s item posted (%s, %d/%d today)" % (
+        len(posted), kind, "backlog" if is_backlog else "new",
+        CHANNEL_DAILY_CAP - room + len(posted), CHANNEL_DAILY_CAP))
     return len(posted)
 
 

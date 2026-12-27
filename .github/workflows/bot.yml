@@ -25,7 +25,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHANNEL_ID: "-1001950257452"
-          OWNER_CHAT_ID: "REDACTED_OWNER_CHAT_ID"
+          OWNER_CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
           MODE: ${{ vars.MODE || 'test' }}
           FEEDS: "jobs,news"
           CRAWL_INTERVAL_MINUTES: "20"
