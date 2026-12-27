@@ -304,7 +304,14 @@ def post_channel(bot, store, config, kind, limit, renderer):
     """Publish new items to the channel once each, always bilingual."""
     if not config.channel:
         return 0
-    pending = store.pending_channel(kind, limit=limit)
+    pending = store.pending_channel(kind, limit=500)
+    # Freeze line: everything found before channel_since stays pending in the
+    # store but is not published, so an old backlog never floods the channel.
+    cutoff = store.get_state("channel_since") or ""
+    if cutoff:
+        pending = [item for item in pending
+                   if (item.get("first_seen") or "") >= cutoff]
+    pending = pending[:limit]
     if not pending:
         return 0
     if config.dry_run or bot is None:
