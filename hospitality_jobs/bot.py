@@ -1,0 +1,383 @@
+"""One run of the Egypt Hospitality bot.
+
+  1. answers /start, /stop, /settings, language and feed button taps,
+  2. crawls jobs and news when a crawl is due,
+  3. publishes new items to the channel (always bilingual) and DMs each
+     subscriber in their own language,
+  4. records state so the next run continues where this one stopped.
+
+Short-lived by design: every run can die and the next picks up, because all
+state lives in the store.
+"""
+import hashlib
+import json
+import os
+import sys
+import time
+from datetime import datetime, timezone
+
+from . import http, news, render, sources
+from .arabic import days_ago
+from .store import open_store
+from .telegram import Telegram, TelegramError
+
+MAX_JOBS_PER_RUN = 6
+MAX_NEWS_PER_RUN = 4
+MAX_ITEM_AGE_DAYS = 7
+LANGS = ("ar", "en", "both")
+
+
+def log(message):
+    stamp = datetime.now(timezone.utc).strftime("%H:%M:%S")
+    print("[%s] %s" % (stamp, message), flush=True)
+
+
+class Config:
+    def __init__(self):
+        self.token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+        self.mode = os.environ.get("MODE", "live").strip().lower()
+        self.owner = os.environ.get("OWNER_CHAT_ID", "").strip()
+        self.channel = os.environ.get("CHANNEL_ID", "").strip()
+        self.dry_run = os.environ.get("DRY_RUN", "").strip() in ("1", "true", "yes")
+        self.crawl_minutes = int(os.environ.get("CRAWL_INTERVAL_MINUTES", "30"))
+        self.force_crawl = os.environ.get("FORCE_CRAWL", "").strip() in ("1", "true")
+        self.updates_only = os.environ.get("UPDATES_ONLY", "").strip() in ("1", "true")
+        self.feeds = [f.strip() for f in
+                      os.environ.get("FEEDS", "jobs,news").split(",") if f.strip()]
+
+
+# ------------------------------------------------------------------ replies ---
+
+def reply(bot, config, chat_id, text, keyboard=None):
+    if config.dry_run or bot is None:
+        log("DRY-RUN reply to %s: %s" % (chat_id, text.replace("\n", " | ")[:100]))
+        return
+    try:
+        bot.send(chat_id, text, reply_markup=keyboard)
+    except TelegramError as exc:
+        log("reply to %s failed: %s" % (chat_id, exc))
+
+
+def lang_keyboard():
+    return {"inline_keyboard": [[
+        {"text": "العربية", "callback_data": "l:ar"},
+        {"text": "English", "callback_data": "l:en"},
+        {"text": "الاتنين / Both", "callback_data": "l:both"},
+    ]]}
+
+
+def settings_keyboard(subscriber):
+    lang = subscriber.get("lang") or "both"
+    jobs = subscriber.get("jobs_on", True)
+    news_on = subscriber.get("news_on", True)
+    lang_buttons = []
+    for code, label in (("ar", "العربية"), ("en", "English"),
+                        ("both", "الاتنين / Both")):
+        lang_buttons.append({
+            "text": ("• %s" % label) if code == lang else label,
+            "callback_data": "l:%s" % code})
+    return {"inline_keyboard": [
+        lang_buttons,
+        [{"text": ("وظائف ✅" if jobs else "وظائف ❌"), "callback_data": "t:jobs"},
+         {"text": ("أخبار ✅" if news_on else "أخبار ❌"), "callback_data": "t:news"}],
+    ]}
+
+
+# ------------------------------------------------------------------ updates ---
+
+def handle_updates(bot, store, config):
+    if bot is None:
+        return
+    offset = store.get_state("telegram_offset")
+    offset = int(offset) if offset else None
+    updates = bot.updates(offset=offset)
+    if not updates:
+        return
+    for update in updates:
+        offset = update["update_id"] + 1
+        store.set_state("telegram_offset", offset)
+
+        if update.get("callback_query"):
+            query = update["callback_query"]
+            message = query.get("message") or {}
+            chat_id = (message.get("chat") or {}).get("id")
+            data = query.get("data") or ""
+            if not chat_id:
+                continue
+            current = store.get_subscriber(chat_id) or store.upsert_subscriber(chat_id)
+            try:
+                bot.call("answerCallbackQuery", {"callback_query_id": query["id"]})
+            except TelegramError:
+                pass
+            if data.startswith("l:") and data[2:] in LANGS:
+                lang = data[2:]
+                store.set_lang(chat_id, lang)
+                log("language %s for %s" % (lang, chat_id))
+                reply(bot, config, chat_id,
+                      render.WELCOME[lang] % store.subscriber_count(),
+                      settings_keyboard(store.get_subscriber(chat_id) or current))
+            elif data.startswith("t:"):
+                feed = data.split(":", 1)[1]
+                new_value = not (current or {}).get("%s_on" % feed, True)
+                updated = store.set_preference(chat_id, feed, new_value)
+                log("preference %s=%s for %s" % (feed, new_value, chat_id))
+                try:
+                    bot.call("editMessageReplyMarkup", {
+                        "chat_id": chat_id,
+                        "message_id": message.get("message_id"),
+                        "reply_markup": settings_keyboard(updated or current),
+                    })
+                except TelegramError as exc:
+                    log("settings refresh failed: %s" % exc)
+            continue
+
+        message = update.get("message") or update.get("edited_message") or {}
+        chat = message.get("chat") or {}
+        chat_id = chat.get("id")
+        text = (message.get("text") or "").strip()
+        if not chat_id or not text:
+            continue
+        command = text.split()[0].split("@")[0].lower()
+
+        if command == "/start":
+            subscriber = store.upsert_subscriber(chat_id, chat.get("username"),
+                                                 chat.get("first_name"))
+            log("subscribed %s (%s)" % (chat_id, chat.get("username")))
+            if not (subscriber or {}).get("lang"):
+                reply(bot, config, chat_id, render.CHOOSE_LANG, lang_keyboard())
+            else:
+                lang = subscriber.get("lang") or "both"
+                reply(bot, config, chat_id,
+                      render.WELCOME[lang] % store.subscriber_count(),
+                      settings_keyboard(subscriber))
+        elif command in ("/stop", "/unsubscribe"):
+            subscriber = store.get_subscriber(chat_id) or {}
+            changed = store.unsubscribe(chat_id)
+            lang = subscriber.get("lang") or "both"
+            text_out = render.STOPPED[lang] if changed else render.STOPPED["both"]
+            reply(bot, config, chat_id, text_out)
+            log("unsubscribed %s" % chat_id)
+        elif command in ("/links", "/channels"):
+            subscriber = store.get_subscriber(chat_id) or {}
+            lang = subscriber.get("lang") or "both"
+            reply(bot, config, chat_id, render.LINKS_TEXT[lang],
+                  render.links_keyboard())
+        elif command in ("/settings", "/prefs"):
+            subscriber = store.get_subscriber(chat_id) or store.upsert_subscriber(
+                chat_id, chat.get("username"), chat.get("first_name"))
+            lang = subscriber.get("lang") or "both"
+            reply(bot, config, chat_id, render.SETTINGS_TEXT[lang],
+                  settings_keyboard(subscriber))
+        else:
+            subscriber = store.get_subscriber(chat_id) or {}
+            lang = subscriber.get("lang") or "both"
+            reply(bot, config, chat_id, render.HELP[lang])
+
+
+# ------------------------------------------------------------------ crawling ---
+
+def crawl_due(store, config):
+    if config.force_crawl:
+        return True
+    last = store.get_state("last_crawl_at")
+    if not last:
+        return True
+    try:
+        when = datetime.fromisoformat(last)
+    except ValueError:
+        return True
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - when).total_seconds() / 60 >= config.crawl_minutes
+
+
+def crawl_jobs(store):
+    known = store.known_uids("jobs")
+    known_fp = store.known_fingerprints("jobs")
+    first_run = not known
+    fresh = []
+    for name, collector in sources.SOURCES:
+        started = time.time()
+        try:
+            found = collector(known)
+        except Exception as exc:  # noqa: BLE001 - one source must not stop the rest
+            log("source %s failed: %s" % (name, exc))
+            continue
+        picked = 0
+        for job in found:
+            if job.fingerprint in known_fp:
+                continue
+            age = days_ago(job.posted_at)
+            if age is not None and age > MAX_ITEM_AGE_DAYS:
+                continue
+            known_fp.add(job.fingerprint)
+            row = job.to_row()
+            row["kind"] = "jobs"
+            fresh.append(row)
+            picked += 1
+        log("source %s: %d new (%.0fs)" % (name, picked, time.time() - started))
+    added = store.add_items(fresh) if fresh else []
+    if first_run and added:
+        uids = [row["uid"] for row in added]
+        store.mark_broadcast(uids)
+        store.mark_channel(uids)
+        log("first run: primed %d existing jobs without sending" % len(added))
+    return len(added)
+
+
+def crawl_news(store):
+    known_fp = store.known_fingerprints("news")
+    try:
+        found = news.collect()
+    except Exception as exc:  # noqa: BLE001
+        log("news collection failed: %s" % exc)
+        return 0
+    fresh = []
+    for item in found:
+        if item["fingerprint"] in known_fp:
+            continue
+        age = days_ago(item.get("posted_at"))
+        if age is not None and age > MAX_ITEM_AGE_DAYS:
+            continue
+        known_fp.add(item["fingerprint"])
+        item["uid"] = hashlib.sha1(
+            ("news:%s" % item["external_id"]).encode()).hexdigest()[:20]
+        fresh.append(item)
+    added = store.add_items(fresh) if fresh else []
+    log("news: %d new" % len(added))
+    return len(added)
+
+
+# -------------------------------------------------------------- broadcasting ---
+
+def recipients(store, config, feed):
+    if config.mode == "test":
+        if not config.owner:
+            log("MODE=test but OWNER_CHAT_ID empty")
+            return []
+        return [{"chat_id": int(config.owner), "lang": None}]
+    return store.active_subscribers(feed)
+
+
+def post_channel(bot, store, config, kind, limit, renderer):
+    """Publish new items to the channel once each, always bilingual."""
+    if not config.channel:
+        return 0
+    pending = store.pending_channel(kind, limit=limit)
+    if not pending:
+        return 0
+    if config.dry_run or bot is None:
+        log("DRY-RUN channel %s: %d items" % (kind, len(pending)))
+        store.mark_channel([item["uid"] for item in pending])
+        return len(pending)
+    posted = []
+    for item in pending:
+        try:
+            bot.send(config.channel, renderer(item, "both"))
+            posted.append(item["uid"])
+            time.sleep(0.4)
+        except TelegramError as exc:
+            log("channel %s post failed: %s" % (kind, exc))
+            break
+    store.mark_channel(posted)
+    log("channel: %d %s items posted" % (len(posted), kind))
+    return len(posted)
+
+
+def broadcast_feed(bot, store, config, kind, limit, renderer):
+    pending = store.pending(kind, limit=limit)
+    if not pending:
+        log("%s: nothing new" % kind)
+        return 0
+    people = recipients(store, config, kind)
+    if not people:
+        log("%s: %d waiting, nobody subscribed yet" % (kind, len(pending)))
+        return 0
+
+    by_lang = {}
+    for person in people:
+        by_lang.setdefault(person.get("lang") or "both", []).append(person["chat_id"])
+
+    uids = [item["uid"] for item in pending]
+    if config.dry_run or bot is None:
+        for item in pending:
+            log("DRY-RUN %s message:\n%s\n" % (kind, renderer(item, "both")))
+        store.mark_broadcast(uids)
+        return len(pending)
+
+    delivered = 0
+    for lang, chat_ids in by_lang.items():
+        texts = [renderer(item, lang) for item in pending]
+        for chat_id in chat_ids:
+            try:
+                for text in texts:
+                    bot.send(chat_id, text)
+                    time.sleep(0.1)
+                delivered += 1
+            except TelegramError as exc:
+                if exc.code in (400, 403):
+                    log("%s: deactivating %s (%s)" % (kind, chat_id, exc))
+                    store.deactivate(chat_id)
+                else:
+                    log("%s: send to %s failed: %s" % (kind, chat_id, exc))
+    store.mark_broadcast(uids)
+    log("%s: %d items to %d subscribers" % (kind, len(pending), delivered))
+    return len(pending)
+
+
+def broadcast(bot, store, config):
+    total = 0
+    if "jobs" in config.feeds:
+        post_channel(bot, store, config, "jobs", MAX_JOBS_PER_RUN, render.render_job)
+        total += broadcast_feed(bot, store, config, "jobs", MAX_JOBS_PER_RUN,
+                                render.render_job)
+    if "news" in config.feeds:
+        post_channel(bot, store, config, "news", MAX_NEWS_PER_RUN, render.render_news)
+        total += broadcast_feed(bot, store, config, "news", MAX_NEWS_PER_RUN,
+                                render.render_news)
+    return total
+
+
+# --------------------------------------------------------------------- main ---
+
+def main():
+    config = Config()
+    store = open_store()
+    etags = store.get_state("http_etags")
+    try:
+        etags = json.loads(etags) if etags else {}
+    except ValueError:
+        etags = {}
+    http.configure_etags(etags)
+    bot = None
+    if config.token and not config.dry_run:
+        bot = Telegram(config.token)
+        try:
+            me = bot.me()
+            log("bot: @%s" % me.get("username"))
+            bot.delete_webhook()
+        except TelegramError as exc:
+            log("telegram check failed: %s" % exc)
+
+    handle_updates(bot, store, config)
+    if config.updates_only:
+        return 0
+
+    if crawl_due(store, config):
+        if "jobs" in config.feeds:
+            crawl_jobs(store)
+        if "news" in config.feeds:
+            crawl_news(store)
+        store.set_state("last_crawl_at", datetime.now(timezone.utc).isoformat(
+            timespec="seconds"))
+    else:
+        log("crawl not due")
+
+    store.set_state("http_etags", json.dumps(http.etag_cache()))
+    broadcast(bot, store, config)
+    log("subscribers=%d" % store.subscriber_count())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

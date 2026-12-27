@@ -1,0 +1,334 @@
+"""Renders jobs and news in Egypt Hospitality's house style.
+
+Each block is an emoji-led Arabic line with the same line in English directly
+under it. The subscriber's language choice decides which of the two survives:
+'ar' keeps the Arabic line only, 'en' the English one, 'both' keeps the pair.
+The channel always gets 'both'.
+"""
+import re
+from html import escape
+
+from .arabic import arabic_date, city_ar, days_ago, role_ar
+
+CONTACT_EMAIL = "connect@egypthospitality.org"
+WHATSAPP = "https://wa.me/201055829008"
+
+BASE_TAGS = ["#EgyptHospitality", "#HospitalityLeadersEGY", "#Hotelier",
+             "#Hoteliers", "#Hiring"]
+
+ROLE_EMOJI = [
+    ("chef", "\U0001F468\u200D\U0001F373"),
+    ("cook", "\U0001F468\u200D\U0001F373"),
+    ("kitchen", "\U0001F468\u200D\U0001F373"),
+    ("pastry", "\U0001F468\u200D\U0001F373"),
+    ("commis", "\U0001F468\u200D\U0001F373"),
+    ("waiter", "\U0001F935"),
+    ("waitress", "\U0001F935"),
+    ("server", "\U0001F935"),
+    ("bartender", "\U0001F378"),
+    ("barista", "\u2615"),
+    ("reception", "\U0001F6CE"),
+    ("front desk", "\U0001F6CE"),
+    ("front office", "\U0001F6CE"),
+    ("guest relation", "\U0001F91D"),
+    ("concierge", "\U0001F6CE"),
+    ("housekeep", "\U0001F9F9"),
+    ("room attendant", "\U0001F9F9"),
+    ("laundry", "\U0001F9FA"),
+    ("cleaner", "\U0001F9F9"),
+    ("spa", "\U0001F486"),
+    ("massage", "\U0001F486"),
+    ("lifeguard", "\U0001F3CA"),
+    ("animator", "\U0001F3AD"),
+    ("security", "\U0001F6E1"),
+    ("maintenance", "\U0001F527"),
+    ("technician", "\U0001F527"),
+    ("engineering", "\U0001F527"),
+    ("sales", "\U0001F4C8"),
+    ("revenue", "\U0001F4C8"),
+    ("marketing", "\U0001F4C8"),
+    ("reservation", "\U0001F4C5"),
+    ("banquet", "\U0001F37D"),
+    ("food", "\U0001F37D"),
+    ("beverage", "\U0001F37D"),
+    ("f&b", "\U0001F37D"),
+    ("steward", "\U0001F37D"),
+    ("store", "\U0001F4E6"),
+    ("purchas", "\U0001F4E6"),
+    ("finance", "\U0001F4B0"),
+    ("account", "\U0001F4B0"),
+    ("manager", "\U0001F454"),
+    ("director", "\U0001F454"),
+    ("supervisor", "\U0001F454"),
+    ("trainee", "\U0001F393"),
+    ("intern", "\U0001F393"),
+]
+DEFAULT_EMOJI = "\U0001F3E8"
+
+CITY_TAG = {
+    "cairo": "Cairo", "new cairo": "NewCairo", "giza": "Giza",
+    "sharm el sheikh": "SharmElSheikh", "sharm": "SharmElSheikh",
+    "hurghada": "Hurghada", "alexandria": "Alexandria", "luxor": "Luxor",
+    "aswan": "Aswan", "marsa alam": "MarsaAlam", "el gouna": "ElGouna",
+    "makadi": "Makadi", "sahl hasheesh": "SahlHasheesh", "soma bay": "SomaBay",
+    "ain sokhna": "AinSokhna", "taba": "Taba", "dahab": "Dahab",
+    "safaga": "Safaga", "marsa matrouh": "MarsaMatrouh",
+}
+
+TYPE_EN = {"full time": "Full-time", "part time": "Part-time",
+           "temporary": "Temporary", "seasonal": "Seasonal",
+           "contract": "Contract"}
+
+CONTACT_AR = "للتواصل معانا"
+CONTACT_EN = "Get in touch with us"
+APPLY_AR = "\U0001F4E9 للتقديم، افتح لينك الوظيفة وقدّم الـ CV من الموقع."
+APPLY_EN = "\U0001F4E9 To apply, open the job link and submit your CV there."
+LINK_AR = "\U0001F517 لينك الوظيفة / Job link"
+LINK_EN = "\U0001F517 Job link"
+LINK_LABEL = {"ar": "\U0001F517 لينك الوظيفة", "en": LINK_EN, "both": LINK_AR}
+LINK_MARKER = "@@LINK@@"
+
+
+def role_emoji(title):
+    low = (title or "").lower()
+    for keyword, emoji in ROLE_EMOJI:
+        if keyword in low:
+            return emoji
+    return DEFAULT_EMOJI
+
+
+def _type_ar(value):
+    if not value:
+        return ""
+    v = value.lower()
+    if "full" in v:
+        return "دوام كامل"
+    if "part" in v:
+        return "دوام جزئي"
+    if "temp" in v or "season" in v:
+        return "شغل موسمي"
+    if "contract" in v:
+        return "بعقد"
+    return ""
+
+
+def _type_en(value):
+    if not value:
+        return ""
+    return TYPE_EN.get(value.lower().replace("-", " ").strip(), value)
+
+
+def _posted_ar(value):
+    ago = days_ago(value)
+    if ago is None:
+        return ""
+    if ago == 0:
+        return "نُشرت النهارده"
+    if ago == 1:
+        return "نُشرت إمبارح"
+    if ago <= 21:
+        return "نُشرت من %s" % _days_ar(ago)
+    return "نُشرت %s" % arabic_date(value)
+
+
+def _days_ar(days):
+    if days == 1:
+        return "يوم"
+    if days == 2:
+        return "يومين"
+    if 3 <= days <= 10:
+        return "%d أيام" % days
+    return "%d يوم" % days
+
+
+def _posted_en(value):
+    ago = days_ago(value)
+    if ago is None:
+        return ""
+    if ago == 0:
+        return "posted today"
+    if ago == 1:
+        return "posted yesterday"
+    if ago <= 21:
+        return "posted %d days ago" % ago
+    return "posted %s" % arabic_date(value)
+
+
+def city_tag(city):
+    key = re.sub(r"\s+", " ", (city or "").strip().lower())
+    return CITY_TAG.get(key, "Egypt")
+
+
+def hashtag_line(city=None):
+    tags = list(BASE_TAGS)
+    tag = city_tag(city)
+    if tag and tag != "Egypt":
+        tags.append("#" + tag)
+    return " ".join(tags)
+
+
+def _employer_ok(employer):
+    return bool(employer) and employer.strip().lower() not in (
+        "accor", "hilton", "four seasons", "marriott", "egypt")
+
+
+def _blocks_to_text(blocks, lang):
+    """blocks: list of (arabic, english) or (text, None) pairs."""
+    out = []
+    for ar, en in blocks:
+        if ar is None and en is None:
+            out.append("")
+            continue
+        if lang == "ar":
+            out.append(ar or en or "")
+        elif lang == "en":
+            out.append(en or ar or "")
+        else:
+            if ar and en and ar != en:
+                out.append(ar)
+                out.append(en)
+            else:
+                out.append(ar or en or "")
+    return "\n".join(out)
+
+
+def render_job(job, lang="both"):
+    title = (job.get("title") or "").strip()
+    employer = (job.get("employer") or "").strip()
+    city = (job.get("city") or "").strip()
+    city_a = city_ar(city) or "مصر"
+    role_a = role_ar(title)
+    emoji = role_emoji(title)
+
+    ar_head = "%s مطلوب %s في %s" % (emoji, role_a or title, city_a)
+    en_head = "%s %s" % (emoji, title)
+    if _employer_ok(employer):
+        en_head += " at %s" % employer
+    en_head += " — %s, Egypt" % city if city else " — Egypt"
+
+    place_ar = " — ".join(x for x in (city_a, "مصر") if x)
+    place_en = " — ".join(x for x in (employer if _employer_ok(employer) else "",
+                                      city, "Egypt") if x)
+
+    kind_ar = _type_ar(job.get("employment_type"))
+    kind_en = _type_en(job.get("employment_type"))
+    posted_ar = _posted_ar(job.get("posted_at"))
+    posted_en = _posted_en(job.get("posted_at"))
+    meta_ar = " · ".join(x for x in (kind_ar, posted_ar) if x)
+    meta_en = " · ".join(x for x in (kind_en, posted_en) if x)
+
+    url = (job.get("url") or "").strip()
+
+    blocks = [
+        (ar_head, en_head),
+        (None, None),
+        ("\U0001F4CD %s" % place_ar, "\U0001F4CD %s" % place_en),
+        (None, None),
+        ("\U0001F4BC %s" % (meta_ar or meta_en), "\U0001F4BC %s" % (meta_en or meta_ar)),
+        (None, None),
+        (APPLY_AR, APPLY_EN),
+        (LINK_MARKER, LINK_MARKER),
+        (url or None, url or None),
+        (None, None),
+        (CONTACT_AR, CONTACT_EN),
+        ("\u2709\ufe0f %s" % CONTACT_EMAIL, "\u2709\ufe0f %s" % CONTACT_EMAIL),
+        ("\U0001F4F1 WhatsApp: %s" % WHATSAPP, "\U0001F4F1 WhatsApp: %s" % WHATSAPP),
+        (None, None),
+        (hashtag_line(city), None),
+    ]
+    text = _blocks_to_text(blocks, lang)
+    return text.replace(LINK_MARKER, LINK_LABEL.get(lang, LINK_AR))
+
+
+def render_news(item, lang="both"):
+    title_ar = (item.get("title_ar") or "").strip()
+    title_en = (item.get("title_en") or item.get("title") or "").strip()
+    summary = (item.get("summary") or "").strip()
+    url = (item.get("url") or "").strip()
+    source = (item.get("source_label") or "").strip()
+    blocks = [
+        ("\U0001F4F0 %s" % (title_ar or title_en),
+         "\U0001F4F0 %s" % (title_en or title_ar)),
+        (None, None),
+    ]
+    if summary:
+        blocks.append(("\U0001F4DD %s" % summary, "\U0001F4DD %s" % summary))
+        blocks.append((None, None))
+    if url:
+        blocks.append(("\U0001F517 %s" % source, "\U0001F517 %s" % source))
+        blocks.append((url, url))
+        blocks.append((None, None))
+    blocks.append((hashtag_line("Egypt"), None))
+    return _blocks_to_text(blocks, lang)
+
+
+WELCOME = {
+    "ar": ("\U0001F3E8 <b>أهلاً بيك في Egypt Hospitality</b>\n\n"
+           "هبعتلك وظائف الضيافة الجديدة في مصر، وأخبار القطاع، أول ما تنزل.\n\n"
+           "• /settings تغيّر اللغة أو تختار وظائف بس أو أخبار بس\n"
+           "• /stop توقف الرسائل، و/start ترجع تشترك\n\n"
+           "مشتركين معانا دلوقتي: <b>%d</b>"),
+    "en": ("\U0001F3E8 <b>Welcome to Egypt Hospitality</b>\n\n"
+           "I will send you new hospitality jobs in Egypt and industry news "
+           "as soon as they are published.\n\n"
+           "• /settings to change your language, or take jobs only or news only\n"
+           "• /stop to pause, /start to join again\n\n"
+           "Subscribers so far: <b>%d</b>"),
+}
+WELCOME["both"] = WELCOME["ar"] + "\n\n" + WELCOME["en"].split("\n", 1)[1]
+
+CHOOSE_LANG = ("\U0001F30D <b>اختار اللغة / Choose your language</b>\n\n"
+               "هبعتلك الرسائل بأي لغة تحب. تقدر تغيّرها في أي وقت من /settings.")
+
+LANG_NAMES = {"ar": "العربية", "en": "English", "both": "الاتنين / Both"}
+
+STOPPED = {"ar": "تم إيقاف الرسائل ✅\nلو عايز ترجع تاني في أي وقت ابعت /start",
+           "en": "Messages stopped ✅\nSend /start whenever you want them back.",
+           "both": "تم إيقاف الرسائل ✅\nMessages stopped ✅\n\nابعت /start ترجع. Send /start to come back."}
+
+SETTINGS_TEXT = {
+    "ar": "⚙️ <b>إعداداتك</b>\nاختار اللغة، وشغّل أو اقفل اللي يوصلك.",
+    "en": "⚙️ <b>Your settings</b>\nPick your language, and turn each feed on or off.",
+    "both": "⚙️ <b>إعداداتك / Your settings</b>\nاختار اللغة، وشغّل أو اقفل اللي يوصلك.",
+}
+
+LINKS_TEXT = {
+    "ar": ("\U0001F4E3 <b>قنوات Egypt Hospitality</b>\n"
+           "تابعنا في أي مكان تحبه، وكل قناة بتنزل نفس الوظائف والأخبار."),
+    "en": ("\U0001F4E3 <b>Egypt Hospitality channels</b>\n"
+           "Follow us wherever you like - every channel carries the same jobs and news."),
+}
+LINKS_TEXT["both"] = LINKS_TEXT["ar"] + "\n\n" + LINKS_TEXT["en"].split("\n", 1)[1]
+
+LINKS = [
+    ("LinkedIn", "https://www.linkedin.com/company/egypthospitality/"),
+    ("Facebook", "https://www.facebook.com/egypthospitality"),
+    ("Telegram", "https://t.me/EgyptHospitality1"),
+    ("WhatsApp Channel", "https://whatsapp.com/channel/0029VaD4MeT0wajoKplCMc02"),
+    ("WhatsApp · HR", "https://chat.whatsapp.com/FFo2Savn2LPYKhZIvH3dEqN"),
+    ("WhatsApp · Jobs", "https://chat.whatsapp.com/HYmWoV42VPYIzZ47WYAvp2"),
+    ("WhatsApp · Community", "https://chat.whatsapp.com/EhPHIbL6YqB0lwioFT2ZRO"),
+]
+
+
+def links_keyboard():
+    rows = []
+    for start in range(0, len(LINKS), 2):
+        rows.append([{"text": label, "url": url}
+                     for label, url in LINKS[start:start + 2]])
+    return {"inline_keyboard": rows}
+
+
+HELP = {
+    "ar": ("<b>البوت بيعمل إيه؟</b>\n"
+           "بيراقب صفحات التوظيف الرسمية للفنادق ومجموعات الضيافة اللي ليها فروع "
+           "في مصر، ومواقع الأخبار المصرية، وأول ما ينزل جديد بيبعتهولك هنا.\n\n"
+           "<b>الأوامر:</b>\n/start الاشتراك\n/stop إيقاف الرسائل\n"
+           "/settings اللغة والاختيارات\n/help المساعدة"),
+    "en": ("<b>What this bot does</b>\n"
+           "It watches the official careers sites of hotel groups operating in "
+           "Egypt and Egyptian news feeds, and sends you anything new here.\n\n"
+           "<b>Commands:</b>\n/start subscribe\n/stop stop messages\n"
+           "/settings language and feeds\n/help this message"),
+}
+HELP["both"] = HELP["ar"] + "\n\n" + HELP["en"]

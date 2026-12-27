@@ -1,0 +1,47 @@
+name: bot
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run the bot
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHANNEL_ID: "-1001950257452"
+          OWNER_CHAT_ID: "REDACTED_OWNER_CHAT_ID"
+          MODE: ${{ vars.MODE || 'test' }}
+          FEEDS: "jobs,news"
+          CRAWL_INTERVAL_MINUTES: "20"
+          LOCAL_STORE_DIR: "data"
+        run: python -m hospitality_jobs.bot
+
+      - name: Save state
+        run: |
+          git config user.name "egypt-hospitality-bot"
+          git config user.email "bot@egypthospitality.org"
+          git add -A data
+          if git diff --cached --quiet; then
+            echo "no state change"
+          else
+            git commit -m "state $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            git push
+          fi

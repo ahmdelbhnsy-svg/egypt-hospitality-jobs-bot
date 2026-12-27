@@ -1,0 +1,135 @@
+"""Egypt hospitality news from publishers' own RSS feeds.
+
+Only public RSS feeds published for reading are used. Items are filtered to
+hospitality and tourism subjects, and to Egypt for the international feeds.
+"""
+import re
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from html import unescape
+
+from .http import FetchError, fetch
+from .models import norm
+
+FEEDS = [
+    # (source id, url, language, requires_egypt_mention)
+    ("dailynewsegypt", "https://www.dailynewsegypt.com/feed/", "en", False),
+    ("egyptindependent", "https://www.egyptindependent.com/feed/", "en", False),
+    ("alborsa", "https://www.alborsaanews.com/feed", "ar", False),
+    ("hapijournal", "https://www.hapijournal.com/feed/", "ar", False),
+    ("amwalalghad", "https://www.amwalalghad.com/feed", "ar", False),
+    ("skift", "https://skift.com/feed/", "en", True),
+    ("traveldailynews", "https://www.traveldailynews.com/feed/", "en", True),
+]
+
+SOURCE_LABELS = {
+    "dailynewsegypt": "Daily News Egypt",
+    "egyptindependent": "Egypt Independent",
+    "alborsa": "البورصة",
+    "hapijournal": "حابي",
+    "amwalalghad": "أموال الغد",
+    "skift": "Skift",
+    "traveldailynews": "Travel Daily News",
+}
+
+HOSPITALITY_WORDS = [
+    # English
+    "hotel", "hotels", "hospitality", "resort", "resorts", "tourism",
+    "tourist", "tourists", "restaurant", "restaurants", "occupancy",
+    "catering", "cruise", "airline", "airlines", "guest",
+    "room nights", "residency",
+    # Arabic
+    "فندق", "فنادق", "فندقية", "الفنادق", "سياحة", "سياحي", "سياحية",
+    "السياحة", "ضيافة", "مطعم", "مطاعم", "منتجع", "منتجعات",
+    "إشغال", "اشغال", "طيران", "نزلاء", "نزيل", "الفنادق", "فندقية",
+]
+
+EGYPT_WORDS = ["egypt", "egyptian", "cairo", "sharm", "hurghada", "luxor",
+               "aswan", "alexandria", "red sea", "nile", "giza", "مصر",
+               "القاهرة", "شرم", "الغردقة", "الأقصر", "أسوان", "الإسكندرية",
+               "البحر الأحمر"]
+
+_ITEM_RE = re.compile(r"<item[\s>].*?</item>", re.S | re.I)
+_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def _text(block, tag):
+    match = re.search(r"<%s[^>]*>(.*?)</%s>" % (tag, tag), block, re.S | re.I)
+    if not match:
+        return ""
+    value = match.group(1).strip()
+    value = re.sub(r"^<!\[CDATA\[(.*?)\]\]>$", r"\1", value, flags=re.S)
+    value = _TAG_RE.sub(" ", value)
+    value = unescape(value)
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def _published(block):
+    raw = _text(block, "pubDate")
+    if raw:
+        try:
+            return parsedate_to_datetime(raw)
+        except (TypeError, ValueError):
+            pass
+    raw = _text(block, "dc:date") or _text(block, "updated")
+    for fmt in ("%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(raw, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def is_hospitality(text):
+    low = (text or "").lower()
+    return any(word in low for word in HOSPITALITY_WORDS)
+
+
+def mentions_egypt(text):
+    low = (text or "").lower()
+    return any(word in low for word in EGYPT_WORDS)
+
+
+def parse_feed(source, url, lang, needs_egypt):
+    xml = fetch(url, timeout=30)
+    items = []
+    for block in _ITEM_RE.findall(xml):
+        title = _text(block, "title")
+        link = _text(block, "link")
+        if not title or not link:
+            continue
+        summary = _text(block, "description")
+        if not is_hospitality(title):
+            continue
+        if needs_egypt and not mentions_egypt(title + " " + summary[:300]):
+            continue
+        published = _published(block)
+        if published and published.tzinfo is None:
+            published = published.replace(tzinfo=timezone.utc)
+        summary = re.sub(r"\s+", " ", summary)[:200].strip()
+        if summary.lower().startswith(title.lower()[:40]):
+            summary = summary[len(title):].strip(" -–|")
+        items.append({
+            "source": source,
+            "external_id": link,
+            "title": title,
+            "title_ar": title if lang == "ar" else "",
+            "title_en": title if lang == "en" else "",
+            "summary": summary[:200],
+            "url": link,
+            "posted_at": published.isoformat() if published else None,
+            "source_label": SOURCE_LABELS.get(source, source),
+            "fingerprint": norm(title)[:120],
+            "kind": "news",
+        })
+    return items
+
+
+def collect():
+    found = []
+    for source, url, lang, needs_egypt in FEEDS:
+        try:
+            found.extend(parse_feed(source, url, lang, needs_egypt))
+        except FetchError as exc:
+            print("news feed %s failed: %s" % (source, exc))
+    return found
