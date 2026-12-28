@@ -267,7 +267,9 @@ SOURCES.append(("linkedin", linkedin_guest))
 
 # The brands' own careers sites: no login, no rate limit worth fearing, so they
 # sit ahead of any aggregator in priority order.
-from .brands import rotana as rotana_careers, sunrise as sunrise_careers  # noqa: E402
+from .brands import (marriott as marriott_careers, rotana as rotana_careers,  # noqa: E402
+                     sunrise as sunrise_careers)
 
 SOURCES.insert(3, ("rotana", rotana_careers))
 SOURCES.insert(4, ("sunrise", sunrise_careers))
+SOURCES.insert(5, ("marriott", marriott_careers))

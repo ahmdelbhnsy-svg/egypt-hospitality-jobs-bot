@@ -123,11 +123,11 @@ def _posted_ar(value):
     if ago is None:
         return ""
     if ago == 0:
-        return "نُشرت النهارده"
+        return "نُشرت النهارده %s" % arabic_date(value)
     if ago == 1:
-        return "نُشرت إمبارح"
+        return "نُشرت إمبارح %s" % arabic_date(value)
     if ago <= 21:
-        return "نُشرت من %s" % _days_ar(ago)
+        return "نُشرت من %s · %s" % (_days_ar(ago), arabic_date(value))
     return "نُشرت %s" % arabic_date(value)
 
 
@@ -146,11 +146,11 @@ def _posted_en(value):
     if ago is None:
         return ""
     if ago == 0:
-        return "posted today"
+        return "posted today, %s" % str(value)[:10]
     if ago == 1:
-        return "posted yesterday"
+        return "posted yesterday, %s" % str(value)[:10]
     if ago <= 21:
-        return "posted %d days ago" % ago
+        return "posted %d days ago, %s" % (ago, str(value)[:10])
     return "posted %s" % str(value)[:10]
 
 

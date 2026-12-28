@@ -38,6 +38,10 @@ CHANNEL_BACKLOG_GAP_MINUTES = 90
 # separate runs posted three new roles within three minutes.
 CHANNEL_NEW_GAP_MINUTES = 45
 MAX_ITEM_AGE_DAYS = 7
+# Hotel groups leave a role open for weeks, so a brand's own site gets a longer
+# window than news feeds and aggregators.
+BRAND_MAX_AGE_DAYS = 30
+BRAND_SOURCES = ("accor", "hilton", "fourseasons", "rotana", "sunrise", "marriott")
 LANGS = ("ar", "en", "both")
 
 
@@ -264,7 +268,8 @@ def crawl_jobs(store):
             if job.fingerprint in known_fp:
                 continue
             age = days_ago(job.posted_at)
-            if age is not None and age > MAX_ITEM_AGE_DAYS:
+            limit_days = BRAND_MAX_AGE_DAYS if name in BRAND_SOURCES else MAX_ITEM_AGE_DAYS
+            if age is not None and age > limit_days:
                 continue
             known_fp.add(job.fingerprint)
             row = job.to_row()
@@ -363,6 +368,8 @@ def post_channel(bot, store, config, kind, limit, renderer):
     cutoff = store.get_state("channel_since") or ""
     fresh = [i for i in pending if cutoff and (i.get("first_seen") or "") >= cutoff]
     backlog = [i for i in pending if not (cutoff and (i.get("first_seen") or "") >= cutoff)]
+    fresh.sort(key=lambda i: i.get("posted_at") or "", reverse=True)
+    backlog.sort(key=lambda i: i.get("posted_at") or "", reverse=True)
     if fresh and gap >= CHANNEL_NEW_GAP_MINUTES:
         chosen, is_backlog = fresh[:1], False
     elif backlog and backlog_room > 0 and gap >= CHANNEL_BACKLOG_GAP_MINUTES:

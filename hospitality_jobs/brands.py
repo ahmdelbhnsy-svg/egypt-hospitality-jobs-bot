@@ -115,3 +115,88 @@ def sunrise(seen):
             country="EG",
         ))
     return jobs
+
+
+# ---------------------------------------------------------------- marriott ---
+# Marriott's own site renders its Egypt search server-side, and each job page
+# carries schema.org data with the real posting date. Only unseen roles get a
+# detail fetch, so a run costs one list request plus a handful of pages.
+MARRIOTT_URL = "https://careers.marriott.com/ar/jobs?location_name=Egypt&location_type=4"
+MARRIOTT_BASE = "https://careers.marriott.com"
+MARRIOTT_DETAIL_LIMIT = 5
+
+_M_CARD = re.compile(r'<li class="results-list__item"[^>]*>(.*?)</li>', re.S)
+_M_LINK = re.compile(r'<a class="results-list__item-title--link" href="([^"]+)">(.*?)</a>', re.S)
+_M_REF = re.compile(r'class="reference[^"]*">([^<]+)</span>', re.S)
+_M_STREET = re.compile(r'item-street--label">([^<]+)<', re.S)
+_M_OWN = re.compile(r'item-ownership--label">([^<]+)<', re.S)
+_M_PROP = re.compile(r'item-location--label">([^<]+)<', re.S)
+_M_DATE = re.compile(r'"datePosted"\s*:\s*"([^"]+)"', re.S)
+_M_TYPE = re.compile(r'"employmentType"\s*:\s*\[?\s*"([^"]+)"', re.S)
+
+
+def _detail(url):
+    try:
+        page = fetch(url, timeout=30, headers=UA)
+    except (FetchError, NotModified):
+        return None, None
+    when = _M_DATE.search(page)
+    kind = _M_TYPE.search(page)
+    posted = when.group(1) if when else None
+    if posted and posted.endswith("Z"):
+        posted = posted.replace("Z", "+00:00")
+    return posted, (kind.group(1).title().replace("_", "-") if kind else None)
+
+
+def marriott(seen):
+    try:
+        page = fetch(MARRIOTT_URL, timeout=45, headers=UA)
+    except (FetchError, NotModified):
+        return []
+    jobs = []
+    detail_calls = 0
+    for block in _M_CARD.findall(page):
+        link = _M_LINK.search(block)
+        if not link:
+            continue
+        href = link.group(1)
+        title = _clean(link.group(2))
+        ref = _M_REF.search(block)
+        ext = ref.group(1).strip() if ref else href.rsplit("/", 1)[-1]
+        if Job("marriott", ext, "", "", "", "").uid in seen:
+            continue
+        street = _M_STREET.search(block)
+        own = _M_OWN.search(block)
+        prop = _M_PROP.search(block)
+        city = _city_english(_clean(street.group(1))) if street else "Egypt"
+        employer = _clean(prop.group(1)) if prop else (_clean(own.group(1)) if own else "Marriott")
+        # No date means no post: stop at the detail budget and pick the rest up
+        # on the next run, when these are already known and skipped.
+        if detail_calls >= MARRIOTT_DETAIL_LIMIT:
+            break
+        posted, kind = _detail(MARRIOTT_BASE + href)
+        detail_calls += 1
+        jobs.append(Job(
+            source="marriott",
+            external_id=ext,
+            title=title[:90],
+            employer=employer[:60] or "Marriott",
+            city=city,
+            url=MARRIOTT_BASE + href,
+            posted_at=posted,
+            employment_type=kind or "Full-Time",
+            country="EG",
+        ))
+    return jobs
+
+
+def _city_english(place):
+    low = (place or "").lower()
+    for name in ("Cairo", "Giza", "Alexandria", "Hurghada", "Sharm El Sheikh",
+                 "Marsa Alam", "El Gouna", "Ain Sokhna", "Luxor", "Aswan",
+                 "New Cairo", "Sahl Hasheesh", "Makadi", "Soma Bay", "Dahab",
+                 "Taba", "New Alamein", "North Coast"):
+        if name.lower() in low:
+            return name
+    first = (place or "").split(",")[0].strip()
+    return first or "Egypt"
