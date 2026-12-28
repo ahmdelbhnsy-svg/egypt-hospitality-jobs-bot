@@ -253,7 +253,16 @@ text as the caption, so the buttons sit right under a short banner instead of
 below a tall card. If an asset is missing the Worker falls back to plain text.
 
 Standing rule from the owner, 28 December: every message the bot sends carries
-the design - channel, group, subscriber DMs, welcome, confirmations.
+the design - channel, group, subscriber DMs, welcome, confirmations. Banners in
+KV: `banner-choose`, `banner-welcome`, `banner-settings`, `banner-links`,
+`banner-feedback`, `banner-thanks`, `banner-close`, `banner-empty`,
+`banner-info`. Re-render with `brand/make_banner.py` and `POST /asset?key=...`.
+
+Content kinds: `jobs`, `news`, `tips`, `market`. `/settings` and step two of
+`/start` both show the four as toggles (`t:<kind>` callbacks, `fdone` to finish
+setup); the flags are `jobs_on`, `news_on`, `tips_on`, `market_on` on the
+subscriber record and travel to the crawler through `/subs`. DMs honour them;
+the channel is shared, so it carries every kind for everyone.
 
 ## Known limitations
 

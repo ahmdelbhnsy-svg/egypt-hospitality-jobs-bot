@@ -631,7 +631,7 @@ async function deliverFeedback(env, msg, st, lang) {
     "\u2014\u2014\u2014",
     fbEscape(text),
   ].join("\n");
-  await tg(env, "sendMessage", { chat_id: ADMIN_CHAT_ID, text: body, parse_mode: "HTML" });
+  await sendCard(env, ADMIN_CHAT_ID, "banner-feedback", body, null);
   await sendCard(env, chatId, "banner-thanks", FB.thanks.ar + "\n\n" + FB.thanks.en, { remove_keyboard: true });
   await env.SUBS.delete(fbKey(chatId));
 }
@@ -847,12 +847,7 @@ async function handleUpdate(env, update, ctx) {
     if (st0 && phone) {
       st0.phone = phone;
       await env.SUBS.put(fbKey(msg.chat.id), JSON.stringify(st0), { expirationTtl: 60 * 60 * 24 });
-      await tg(env, "sendMessage", {
-        chat_id: msg.chat.id,
-        text: FB.contactOk.ar + "\n\n" + FB.contactOk.en,
-        parse_mode: "HTML",
-        reply_markup: { remove_keyboard: true },
-      });
+      await sendCard(env, msg.chat.id, "banner-feedback", FB.contactOk.ar + "\n\n" + FB.contactOk.en, { remove_keyboard: true });
     }
     return;
   }
