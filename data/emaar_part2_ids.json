@@ -1,0 +1,116 @@
+{
+ "sent_at": "2026-12-28T11:47:00+00:00",
+ "part": "2 of 2 (requirements, apply, two buttons)",
+ "attempted": 18,
+ "ok": 18,
+ "rows": [
+  {
+   "chat": "1071120803",
+   "ok": true,
+   "id": 640,
+   "err": null
+  },
+  {
+   "chat": "1289693211",
+   "ok": true,
+   "id": 641,
+   "err": null
+  },
+  {
+   "chat": "1327259761",
+   "ok": true,
+   "id": 642,
+   "err": null
+  },
+  {
+   "chat": "1455896076",
+   "ok": true,
+   "id": 643,
+   "err": null
+  },
+  {
+   "chat": "1513595237",
+   "ok": true,
+   "id": 644,
+   "err": null
+  },
+  {
+   "chat": "38660817",
+   "ok": true,
+   "id": 645,
+   "err": null
+  },
+  {
+   "chat": "400058866",
+   "ok": true,
+   "id": 646,
+   "err": null
+  },
+  {
+   "chat": "5474126030",
+   "ok": true,
+   "id": 647,
+   "err": null
+  },
+  {
+   "chat": "5524157451",
+   "ok": true,
+   "id": 648,
+   "err": null
+  },
+  {
+   "chat": "5919739933",
+   "ok": true,
+   "id": 649,
+   "err": null
+  },
+  {
+   "chat": "6202926491",
+   "ok": true,
+   "id": 650,
+   "err": null
+  },
+  {
+   "chat": "7475075253",
+   "ok": true,
+   "id": 651,
+   "err": null
+  },
+  {
+   "chat": "7849225559",
+   "ok": true,
+   "id": 652,
+   "err": null
+  },
+  {
+   "chat": "7952815514",
+   "ok": true,
+   "id": 653,
+   "err": null
+  },
+  {
+   "chat": "903354900",
+   "ok": true,
+   "id": 654,
+   "err": null
+  },
+  {
+   "chat": "9120226275",
+   "ok": true,
+   "id": 655,
+   "err": null
+  },
+  {
+   "chat": "954962395",
+   "ok": true,
+   "id": 656,
+   "err": null
+  },
+  {
+   "chat": "464712728",
+   "ok": true,
+   "id": 657,
+   "err": null
+  }
+ ]
+}
