@@ -181,6 +181,23 @@ Candidate tips (`post_tip` in `bot.py`, switch `tips` in state, default off):
 Freshness: 7 days for news and aggregators, 30 days for brand careers sites
 (`MAX_ITEM_AGE_DAYS`, `BRAND_MAX_AGE_DAYS`).
 
+## Instant news and market
+
+`post_fresh_news` in `bot.py` runs on every bot run and publishes a story the
+moment it is seen, outside the channel's nine-a-day queue:
+
+- News: `NEWS_NOW_CAP` 4 a day, sapphire card.
+- Market: `MARKET_NOW_CAP` 3 a day, aubergine card. A story counts as market when
+  `MARKET_RE` matches its headline or summary (openings, expansions, deals,
+  numbers, and the Arabic equivalents).
+- `NEWS_NOW_MIN_GAP` 20 minutes between instant posts, inside the same 22:00-08:00
+  quiet window, and an item already marked as posted is never sent again.
+- Subscribers get the same card by file id when they have that kind switched on.
+
+Feeds are free RSS only: Egypt Independent (tourism), Al Borsa, Amwal Al Ghad,
+Skift and Travel Daily News (both Egypt-filtered). The crawler refreshes every
+10 minutes; the Worker dispatches a run every 5.
+
 ## Post shapes
 
 One item per message, never bundled. Each post: emoji-led Arabic line, the same
