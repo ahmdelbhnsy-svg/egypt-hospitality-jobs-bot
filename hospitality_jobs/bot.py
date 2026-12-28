@@ -920,6 +920,52 @@ def tip_reserved_slot(store):
     return 1 if now.hour < TIP_HOUR else 0
 
 
+def dm_post(bot, store, config, kind, item, uid, renderer, contact):
+    """Send one channel post to every subscriber who wants that kind.
+
+    The owner's rule: anything that lands on the channel lands in the bot too,
+    same card, same text, same buttons - and each person's own switches decide
+    whether it reaches them. Marked as broadcast here so the paced feed does not
+    send the same item a second time.
+    """
+    if bot is None or config.dry_run or not uid:
+        return 0
+    people = recipients(store, config, kind)
+    if not people:
+        log("dm %s: nobody has it switched on" % kind)
+        return 0
+    markup = render.contact_keyboard() if contact else None
+    cards_on = store.get_state("cards") == "on" and kind in CARD_KINDS
+    file_id = card_file_id(store, uid) if cards_on else None
+    sent = 0
+    for person in people:
+        lang = person.get("lang") or "both"
+        try:
+            text = renderer(item, lang, contact=contact)
+        except Exception as exc:  # a bad item never blocks the rest
+            log("dm %s: render failed for %s: %s" % (kind, person.get("chat_id"), exc))
+            continue
+        fits = cards_on and len(text) <= CARD_CAPTION_LIMIT
+        try:
+            if fits and file_id:
+                bot.send_photo_id(person["chat_id"], file_id, caption=text, reply_markup=markup)
+            elif fits:
+                with tempfile.TemporaryDirectory() as tmp:
+                    image = render_card(item, tmp, kind)
+                    uploaded = bot.send_photo(person["chat_id"], image, caption=text,
+                                              reply_markup=markup)
+                remember_card(store, uid, uploaded)
+                file_id = card_file_id(store, uid)
+            else:
+                bot.send(person["chat_id"], text, reply_markup=markup)
+            sent += 1
+        except TelegramError as exc:
+            log("dm %s to %s failed: %s" % (kind, person.get("chat_id"), exc))
+    store.mark_broadcast([uid])
+    log("dm %s: %d of %d subscribers got %s" % (kind, sent, len(people), uid))
+    return sent
+
+
 def post_channel(bot, store, config, kind, limit, renderer):
     """Publish one item to the channel, paced and capped for the day."""
     if not config.channel:
@@ -984,6 +1030,8 @@ def post_channel(bot, store, config, kind, limit, renderer):
                 sent = bot.send(config.channel, text, reply_markup=markup)
             posted.append(item["uid"])
             mid = (sent or {}).get("message_id")
+            # The same post goes to the subscribers who asked for this kind.
+            dm_post(bot, store, config, kind, item, item["uid"], renderer, contact)
             if mid:
                 # Keep the id so a post can be linked and measured later.
                 store.set_state("last_channel_msg", str(mid))
@@ -1172,6 +1220,11 @@ def post_tip(bot, store, config):
         log("tip post failed: %s" % exc)
         return 0
     store.set_state("tip_index", str(index + 1))
+    try:
+        dm_post(bot, store, config, "tips", item, "tip:%s" % (item.get("id") or index),
+                render.render_tip, contact)
+    except Exception as exc:
+        log("tip dm: %s" % exc)
     store.set_state("tip_day", today)
     store.set_state("channel_day", today)
     store.set_state("channel_count", CHANNEL_DAILY_CAP - room + 1)
@@ -1310,6 +1363,11 @@ def run_plan(bot, store, config):
         entry["message_id"] = mid
         posted += 1
         log("plan: posted %s for %s (message %s)" % (kind, entry.get("at"), mid))
+        # The rule: whatever the channel got, the subscribers get in their DMs.
+        try:
+            dm_post(bot, store, config, out_kind, item, uid, renderer, contact)
+        except Exception as exc:  # a DM failure never unposts the channel
+            log("plan dm: %s" % exc)
     save_plan(store, plan)
     return posted
 
