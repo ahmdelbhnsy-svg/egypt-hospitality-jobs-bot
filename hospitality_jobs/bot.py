@@ -853,7 +853,8 @@ def post_fresh_news(bot, store, config):
         log("DRY-RUN news now: %s" % (item.get("title") or "")[:60])
         return 0
     contact = store.get_state("contact_block") != "off"
-    markup = render.contact_keyboard() if contact else None
+    markup = render.contact_keyboard(bot_button=True) if contact else None
+    text = with_bot_line(text)
     sent = None
     if store.get_state("cards") == "on" and len(text) <= CARD_CAPTION_LIMIT:
         try:
@@ -883,35 +884,9 @@ def post_fresh_news(bot, store, config):
                    "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
     store.set_state("channel_recent", json.dumps(recent[-60:], ensure_ascii=False))
     log("%s now: posted %s (message %s)" % (kind, (item.get("title") or "")[:50], mid))
-    # Subscribers who asked for news get the same card, by file id, if the DM
-    # budget still has room; otherwise the normal feed picks it up later.
-    _today, dm_room, dm_gap = dm_budget(store)
-    if dm_room > 0 and dm_gap >= DM_GAP_MINUTES:
-        people = recipients(store, config, kind)
-        file_id = card_file_id(store, item["uid"])
-        delivered = 0
-        for person in people:
-            chat_id = person.get("chat_id")
-            body = render.render_news(item, person.get("lang") or "both", contact=contact)
-            if kind == "market":
-                body = body + "\n\n#EgyptHospitality #HotelMarket"
-            try:
-                if file_id and len(body) <= CARD_CAPTION_LIMIT:
-                    bot.send_photo_id(chat_id, file_id, caption=body, reply_markup=markup)
-                else:
-                    bot.send(chat_id, body, reply_markup=markup)
-                delivered += 1
-                time.sleep(0.05)
-            except TelegramError as exc:
-                if exc.code in (400, 403):
-                    store.deactivate(chat_id)
-                else:
-                    log("news now: dm to %s failed: %s" % (chat_id, exc))
-        store.mark_broadcast([item["uid"]])
-        store.set_state("dm_day", today)
-        store.set_state("dm_count", DM_DAILY_CAP - dm_room + 1)
-        store.set_state("dm_last_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
-        log("news now: %d subscribers" % delivered)
+    # The rule is not a budget: whatever lands on the channel lands in the DMs
+    # of everyone who asked for that kind, at the same moment.
+    dm_post(bot, store, config, kind, item, item["uid"], render.render_news, contact)
     return 1
 
 
