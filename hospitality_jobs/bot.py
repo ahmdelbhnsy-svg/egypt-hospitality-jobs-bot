@@ -55,7 +55,16 @@ CHANNEL_LAST_HOUR = 22
 # landed goes out now, in its own small budget, so the channel reacts to the day
 # instead of to a counter.
 NEWS_NOW_CAP = 4
+MARKET_NOW_CAP = 3
 NEWS_NOW_MIN_GAP = 20
+# A market story is a news item about the business of hotels: an opening, an
+# expansion, a deal, or a number. Those get the aubergine card and their own
+# budget; everything else keeps the sapphire one.
+MARKET_RE = re.compile(
+    r"افتتاح|افتتح|توسع|استحواذ|صفقة|استثمار|غرف|إشغال|اشغال|عائد|اتفاقية|"
+    r"\bopening\b|\bopens?\b|\bexpansion\b|\bacquisition\b|\bdeal\b|"
+    r"\binvestment\b|\brooms\b|\boccupancy\b|revpar|\bsigning\b|\bportfolio\b|"
+    r"\bdevelopment\b|\brenovation\b|\bmillion\b|\bbillion\b", re.I)
 TIP_HOUR = 18
 TIP_MIN_JOBS_WAITING = 4
 # One channel slot is held back for the tip until TIP_HOUR, so a busy morning
@@ -624,11 +633,21 @@ def post_fresh_news(bot, store, config):
         return 0
     now = datetime.now(ZoneInfo("Africa/Cairo"))
     today = now.strftime("%Y-%m-%d")
-    if store.get_state("news_now_day") != today:
-        store.set_state("news_now_day", today)
-        store.set_state("news_now_count", "0")
-    count = int(store.get_state("news_now_count") or 0)
-    if count >= NEWS_NOW_CAP:
+    cutoff0 = store.get_state("channel_since") or ""
+    pend0 = [i for i in store.pending_channel("news", limit=100)
+             if cutoff0 and (i.get("first_seen") or "") >= cutoff0]
+    pend0.sort(key=lambda i: i.get("posted_at") or "", reverse=True)
+    if not pend0:
+        return 0
+    kind = "market" if MARKET_RE.search(
+        (pend0[0].get("title") or "") + " " + (pend0[0].get("summary") or "")) else "news"
+    cap = MARKET_NOW_CAP if kind == "market" else NEWS_NOW_CAP
+    count = int(store.get_state(kind + "_now_count") or 0)
+    if store.get_state(kind + "_now_day") != today:
+        store.set_state(kind + "_now_day", today)
+        store.set_state(kind + "_now_count", "0")
+        count = 0
+    if count >= cap:
         return 0
     last = store.get_state("news_now_at") or ""
     if last:
@@ -646,6 +665,8 @@ def post_fresh_news(bot, store, config):
         return 0
     item = fresh[0]
     text = render.render_news(item, "both", contact=store.get_state("contact_block") != "off")
+    if kind == "market":
+        text = text + "\n\n#EgyptHospitality #HotelMarket"
     if config.dry_run or bot is None:
         log("DRY-RUN news now: %s" % (item.get("title") or "")[:60])
         return 0
@@ -655,7 +676,7 @@ def post_fresh_news(bot, store, config):
     if store.get_state("cards") == "on" and len(text) <= CARD_CAPTION_LIMIT:
         try:
             with tempfile.TemporaryDirectory() as tmp:
-                image = render_card(item, tmp, "news")
+                image = render_card(item, tmp, "market" if kind == "market" else "news")
                 sent = bot.send_photo(config.channel, image, caption=text, reply_markup=markup)
             remember_card(store, item["uid"], sent)
         except Exception as exc:
@@ -665,7 +686,7 @@ def post_fresh_news(bot, store, config):
         sent = bot.send(config.channel, text, reply_markup=markup)
     mid = (sent or {}).get("message_id")
     store.mark_channel([item["uid"]])
-    store.set_state("news_now_count", str(count + 1))
+    store.set_state(kind + "_now_count", str(count + 1))
     store.set_state("news_now_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
     store.set_state("last_channel_msg", str(mid or ""))
     store.set_state("channel_last_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
@@ -679,17 +700,19 @@ def post_fresh_news(bot, store, config):
                    "city": item.get("city") or "",
                    "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
     store.set_state("channel_recent", json.dumps(recent[-60:], ensure_ascii=False))
-    log("news now: posted %s (message %s)" % ((item.get("title") or "")[:50], mid))
+    log("%s now: posted %s (message %s)" % (kind, (item.get("title") or "")[:50], mid))
     # Subscribers who asked for news get the same card, by file id, if the DM
     # budget still has room; otherwise the normal feed picks it up later.
     _today, dm_room, dm_gap = dm_budget(store)
     if dm_room > 0 and dm_gap >= DM_GAP_MINUTES:
-        people = recipients(store, config, "news")
+        people = recipients(store, config, kind)
         file_id = card_file_id(store, item["uid"])
         delivered = 0
         for person in people:
             chat_id = person.get("chat_id")
             body = render.render_news(item, person.get("lang") or "both", contact=contact)
+            if kind == "market":
+                body = body + "\n\n#EgyptHospitality #HotelMarket"
             try:
                 if file_id and len(body) <= CARD_CAPTION_LIMIT:
                     bot.send_photo_id(chat_id, file_id, caption=body, reply_markup=markup)
