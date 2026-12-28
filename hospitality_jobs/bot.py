@@ -276,6 +276,9 @@ def publish_welcome_packs(store, config):
     for lang in ("ar", "en", "both"):
         for index, job in enumerate(jobs, start=1):
             payload["job:%d:%s" % (index, lang)] = render.render_job(job, lang, contact=False)
+            # The Worker sends the freshest role this person has not had yet, so
+            # each slot carries its uid as well as its text.
+            payload["job:%d:uid" % index] = job.get("uid") or ""
         payload["news:" + lang] = render.render_news(news[0], lang, contact=False) if news else ""
         payload["close:" + lang] = render.render_welcome_close(lang)
     # Cloudflare KV allows a thousand writes a day on the free plan, and a run

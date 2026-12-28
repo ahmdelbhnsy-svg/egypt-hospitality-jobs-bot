@@ -501,9 +501,18 @@ async function welcomePiece(env, entry, index) {
     const text = await env.SUBS.get("welcome:news:" + lang);
     return text ? { text, key: await env.SUBS.get("welcome:newscard") } : null;
   }
-  const n = kind === "job:1" ? 1 : 2;
-  const text = await env.SUBS.get("welcome:job:" + n + ":" + lang);
-  return text ? { text, key: await env.SUBS.get("welcome:jobcard:" + n) } : null;
+  // A job piece always asks for the freshest role this chat has not had yet, so
+  // a role that lands between two pieces is the one that goes out. The schedule
+  // carries only the kind; the content is read here, at send time.
+  const sent = entry.sent_uids || [];
+  for (const n of [1, 2]) {
+    const uid = (await env.SUBS.get("welcome:job:" + n + ":uid")) || ("slot:" + n);
+    if (sent.includes(uid)) continue;
+    const text = await env.SUBS.get("welcome:job:" + n + ":" + lang);
+    if (!text) continue;
+    return { text, key: await env.SUBS.get("welcome:jobcard:" + n), uid };
+  }
+  return null;
 }
 
 async function queueWelcome(env, chatId, sub) {
@@ -552,14 +561,18 @@ async function flushWelcome(env) {
       if (entry.i >= due.length) continue;
       if (Date.parse(due[entry.i]) > now) { keep.push(entry); continue; }
       const index = entry.i;
+      // Resolve the content now, before the claim, so the record of what this
+      // chat has already been sent travels with the queue entry.
+      const piece = await welcomePiece(env, entry, index);
       entry.i += 1;
+      if (piece && piece.uid) entry.sent_uids = (entry.sent_uids || []).concat(piece.uid);
       if (entry.i < due.length) {
         entry.due[entry.i] = new Date(now + (WELCOME_GAPS_MS[entry.i] || WELCOME_GAPS_MS[WELCOME_GAPS_MS.length - 1])).toISOString();
         keep.push(entry);
       } else {
         doc.pacing[String(entry.chat_id)] = new Date(now + DM_MIN_GAP_MIN * 60000).toISOString();
       }
-      claim.push({ chat_id: entry.chat_id, entry, index });
+      claim.push({ chat_id: entry.chat_id, entry, index, piece });
     }
     if (!claim.length) return 0;
     // Anything older than a day is no longer pacing anyone.
@@ -574,7 +587,7 @@ async function flushWelcome(env) {
     let sent = 0;
     for (const c of claim) {
       try {
-        const piece = await welcomePiece(env, c.entry, c.index);
+        const piece = c.piece;
         if (!piece) continue;
         if (piece.key) await sendCard(env, c.chat_id, piece.key, piece.text, null);
         else await tg(env, "sendMessage", { chat_id: c.chat_id, text: piece.text, parse_mode: "HTML" });
