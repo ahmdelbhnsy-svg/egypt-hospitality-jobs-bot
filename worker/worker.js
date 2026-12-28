@@ -449,7 +449,7 @@ async function findText(env, keyword) {
 
 async function postDraft(env, chatId, text) {
   if (!text) {
-    await tg(env, "sendMessage", { chat_id: chatId, text: "Usage: /post followed by the text to publish." });
+    await sendCard(env, chatId, "banner-info", "Usage: /post followed by the text to publish.", null);
     return;
   }
   const id = Math.random().toString(36).slice(2, 10);
@@ -650,11 +650,7 @@ async function handleUpdate(env, update, ctx) {
     if (!sub && String(chatId) !== ADMIN_CHAT_ID) {
       // Buttons live in old messages forever. After a /reset, a tap on one must
       // not quietly put the person back in the store.
-      await tg(env, "sendMessage", {
-        chat_id: chatId,
-        text: TEXT.gone.ar + "\n\n" + TEXT.gone.en,
-        parse_mode: "HTML",
-      });
+      await sendCard(env, chatId, "banner-info", TEXT.gone.ar + "\n\n" + TEXT.gone.en, null);
       return;
     }
     const data = q.data || "";
@@ -864,15 +860,11 @@ async function handleUpdate(env, update, ctx) {
     // photos, stickers, voice notes: say what this bot reads instead of silence
     const s0 = await getSub(env, msg.chat.id);
     const l0 = (s0 && s0.lang) || "both";
-    await tg(env, "sendMessage", {
-      chat_id: msg.chat.id,
-      text: l0 === "en"
+    await sendCard(env, msg.chat.id, "banner-info", l0 === "en"
         ? "I read text only. Send /start to join, /settings to pick what you get, or /links for our channels."
         : l0 === "ar"
           ? "أنا بقرا الرسائل النصية بس. ابعت /start للاشتراك، أو /settings تختار اللي يوصلك، أو /links قنواتنا."
-          : "أنا بقرا الرسائل النصية بس. ابعت /start للاشتراك، أو /settings تختار اللي يوصلك، أو /links قنواتنا.\n\nI read text only - send /start to join, /settings to pick what you get, or /links for our channels.",
-      parse_mode: "HTML",
-    });
+          : "أنا بقرا الرسائل النصية بس. ابعت /start للاشتراك، أو /settings تختار اللي يوصلك، أو /links قنواتنا.\n\nI read text only - send /start to join, /settings to pick what you get, or /links for our channels.", null);
     return;
   }
   const chatId = msg.chat.id;
@@ -959,7 +951,7 @@ async function handleUpdate(env, update, ctx) {
   if (cmd === "/find") {
     const keyword = msg.text.split(" ").slice(1).join(" ").trim();
     if (!keyword) {
-      await tg(env, "sendMessage", { chat_id: chatId, text: "Usage: /find keyword (title, venue or city)." });
+      await sendCard(env, chatId, "banner-info", "Usage: /find keyword (title, venue or city).", null);
       return;
     }
     await sendCard(env, chatId, "banner-info", await findText(env, keyword), null);
@@ -968,7 +960,7 @@ async function handleUpdate(env, update, ctx) {
   if (cmd === "/pause") {
     const already = await env.SUBS.get("admin:paused");
     if (already) {
-      await tg(env, "sendMessage", { chat_id: chatId, text: "⏸ Already paused since " + String(already).slice(11, 16) + " UTC." });
+      await sendCard(env, chatId, "banner-info", "⏸ Already paused since " + String(already).slice(11, 16) + " UTC.", null);
       return;
     }
     const at = new Date().toISOString();
@@ -997,11 +989,7 @@ async function handleUpdate(env, update, ctx) {
   }
   if (cmd === "/reset") {
     if (!sub) {
-      await tg(env, "sendMessage", {
-        chat_id: chatId,
-        text: TEXT.gone.ar + "\n\n" + TEXT.gone.en,
-        parse_mode: "HTML",
-      });
+      await sendCard(env, chatId, "banner-info", TEXT.gone.ar + "\n\n" + TEXT.gone.en, null);
       return;
     }
     await env.SUBS.delete(key(chatId));
