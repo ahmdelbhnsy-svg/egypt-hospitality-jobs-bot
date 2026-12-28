@@ -1898,5 +1898,25 @@
   "first_seen": "2026-12-28T19:21:22+00:00",
   "broadcast_at": null,
   "channel_at": "2026-12-28T19:21:38+00:00"
+ },
+ "63410942304539256345": {
+  "uid": "63410942304539256345",
+  "kind": "jobs",
+  "source": "marriott",
+  "external_id": "P1-8031404-0",
+  "title": "Mgr-Restaurant",
+  "title_ar": null,
+  "title_en": null,
+  "employer": "Marriott Mena House Cairo",
+  "city": "Cairo",
+  "url": "https://careers.marriott.com/ar/mgr-restaurant/job/P1-8031404-0",
+  "posted_at": "2026-12-28T19:44:00.866702+00:00",
+  "employment_type": "Full-Time",
+  "summary": null,
+  "source_label": null,
+  "fingerprint": "f036829c443d18c52abb",
+  "first_seen": "2026-12-28T19:51:15+00:00",
+  "broadcast_at": null,
+  "channel_at": null
  }
 }
