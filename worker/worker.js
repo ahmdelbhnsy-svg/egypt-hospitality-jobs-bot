@@ -13,6 +13,18 @@ const KV_STOP = 900;
 let kvWrites = 0;
 let kvBlocked = false;
 
+// What each update actually cost, so a slow tap can be traced instead of
+// guessed at. The isolate keeps the last sixty.
+const TIMINGS = [];
+let REQ_CTX = null;
+
+function markTiming(label, startedAt, extra) {
+  try {
+    TIMINGS.push({ label, ms: Date.now() - startedAt, ...extra, at: new Date().toISOString() });
+    if (TIMINGS.length > 60) TIMINGS.shift();
+  } catch (e) { /* timing must never break a reply */ }
+}
+
 async function kvPut(env, key, value, opts = {}) {
   const essential = Boolean(opts.essential);
   if (!essential && (kvBlocked || kvWrites >= KV_STOP)) return false;
@@ -34,21 +46,30 @@ async function kvPut(env, key, value, opts = {}) {
 }
 
 async function logEvent(env, kind, data) {
-  try {
-    const at = new Date().toISOString();
-    const k = "log:" + at + ":" + Math.random().toString(36).slice(2, 8);
-    await kvPut(env, k, JSON.stringify({ kind, at, ...data }),
-      { put: { expirationTtl: 604800 } });
-  } catch (e) { /* logging must never break a reply */ }
+  const work = (async () => {
+    try {
+      const at = new Date().toISOString();
+      const k = "log:" + at + ":" + Math.random().toString(36).slice(2, 8);
+      await kvPut(env, k, JSON.stringify({ kind, at, ...data }),
+        { put: { expirationTtl: 604800 } });
+    } catch (e) { /* logging must never break a reply */ }
+  })();
+  // Off the reply path: nobody waits on a log line.
+  if (REQ_CTX) { REQ_CTX.waitUntil(work); return; }
+  await work;
 }
 
+let CALLS = null;
+
 async function tg(env, method, payload) {
+  const started = Date.now();
   const res = await fetch(API(env, method), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(payload),
   });
   const json = await res.json().catch(() => ({}));
+  if (CALLS) CALLS.push({ m: method, ms: Date.now() - started, ok: Boolean(json && json.ok) });
   if (method === "sendMessage") {
     await logEvent(env, "out", { chat: String(payload.chat_id), text: String(payload.text || "").slice(0, 900) });
   }
@@ -235,7 +256,9 @@ async function putSub(env, chatId, sub) {
   } catch (e) {
     // A refused write must never cost the person their reply: park the record
     // in the repo and let the crawler replay it once KV accepts writes again.
-    await parkSub(env, sub);
+    // The parking goes out behind the reply, never in front of it.
+    const work = parkSub(env, sub);
+    if (REQ_CTX) REQ_CTX.waitUntil(work); else await work;
   }
   return sub;
 }
@@ -263,12 +286,21 @@ async function deleteSub(env, chatId) {
 }
 
 async function countSubs(env) {
-  const rows = await listSubs(env);
-  return rows.filter((r) => r && r.active !== false).length;
+  // One list call, no per-record reads: this sits in the reply path of /start.
+  let total = 0;
+  let cursor;
+  do {
+    const page = await env.SUBS.list({ cursor, limit: 1000 });
+    for (const k of page.keys) if (k.name.startsWith("sub:")) total += 1;
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  return total;
 }
 
 
-const ADMIN_CHAT_ID = "464712728";
+// The owner's own chat, the one he writes from. 464712728 is his other account
+// (@Ahmd_Albhnsy) and stays a normal subscriber until he says otherwise.
+const ADMIN_CHAT_ID = "903354900";
 const WORKER_ORIGIN = "https://egypt-hospitality-bot.ahmd-elbhnsy.workers.dev";
 const PARKED_PATH = "data/pending_subs.json";
 
@@ -322,7 +354,7 @@ async function parkSub(env, sub) {
 // the repo, not in a timer inside this request: a person closes Telegram right
 // after they join, and a delay held open by their own request would die with it.
 const WELCOME_PATH = "data/welcome_queue.json";
-const WELCOME_FIRST_MIN = 5;
+const WELCOME_FIRST_MIN = 1;
 const WELCOME_STEP_MIN = 10;
 const DM_MIN_GAP_MIN = 30;
 
@@ -494,10 +526,17 @@ async function pacingFor(env, chatIds) {
 async function sendCard(env, chatId, key, text, markup) {
   const plain = { chat_id: chatId, text, parse_mode: "HTML" };
   if (markup) plain.reply_markup = markup;
-  let has = null;
-  try { has = await env.SUBS.get("asset:" + key, { type: "arrayBuffer" }); } catch (e) { has = null; }
-  if (!has) return tg(env, "sendMessage", plain);
-  const payload = { chat_id: chatId, photo: WORKER_ORIGIN + "/asset/" + key };
+  // A banner that has been sent before is sent again by its Telegram file id:
+  // no six-hundred-kilobyte read, and no image for Telegram to fetch before it
+  // can answer. The first send of each banner pays that once.
+  let fid = null;
+  try { fid = await env.SUBS.get("assetfid:" + key); } catch (e) { fid = null; }
+  if (!fid) {
+    let has = null;
+    try { has = await env.SUBS.get("asset:" + key, { type: "arrayBuffer" }); } catch (e) { has = null; }
+    if (!has) return tg(env, "sendMessage", plain);
+  }
+  const payload = { chat_id: chatId, photo: fid || (WORKER_ORIGIN + "/asset/" + key) };
   if (text && text.length <= 1024) {
     payload.caption = text;
     payload.parse_mode = "HTML";
@@ -505,6 +544,12 @@ async function sendCard(env, chatId, key, text, markup) {
   if (markup) payload.reply_markup = markup;
   const res = await tg(env, "sendPhoto", payload);
   if (res && res.ok) {
+    if (!fid && res.result && Array.isArray(res.result.photo) && res.result.photo.length) {
+      const biggest = res.result.photo[res.result.photo.length - 1].file_id;
+      const work = kvPut(env, "assetfid:" + key, biggest,
+        { put: { expirationTtl: 60 * 60 * 24 * 60 } });
+      if (REQ_CTX) REQ_CTX.waitUntil(work); else await work;
+    }
     if (!payload.caption) await tg(env, "sendMessage", plain);
     return res;
   }
@@ -607,15 +652,15 @@ async function applyMenu(env, chatId, lang, admin) {
     scope: { type: "chat", chat_id: Number(chatId) },
   });
   if (!res || !res.ok) console.warn("setMyCommands failed for", chatId, res && res.description);
-  // Every subscriber's menu carries the same commands, including /reset. The
-  // default scope is what a chat with no menu of its own falls back to, so keep
-  // it on the subscriber list too - never on the admin list.
-  if (!admin) {
-    const base = await tg(env, "setMyCommands", { commands: commandsFor("both", false) });
-    if (!base || !base.ok) console.warn("default menu failed:", base && base.description);
-  }
   return res;
 }
+// The command menu is a nicety that can land a moment after the answer.
+function applyMenuSoon(env, chatId, lang, admin) {
+  const work = applyMenu(env, chatId, lang, admin);
+  if (REQ_CTX) { REQ_CTX.waitUntil(work); return work; }
+  return work;
+}
+
 async function clearMenu(env, chatId) {
   const res = await tg(env, "deleteMyCommands", { scope: { type: "chat", chat_id: Number(chatId) } });
   if (!res || !res.ok) console.warn("deleteMyCommands failed for", chatId, res && res.description);
@@ -935,7 +980,11 @@ async function handleUpdate(env, update, ctx) {
     const q = update.callback_query;
     const chatId = q.message && q.message.chat ? q.message.chat.id : null;
     if (!chatId) return;
-    await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+    // Stopping the spinner and drawing the answer are independent: send the
+    // answer now and let the callback answer ride behind it, so a tap costs one
+    // round trip instead of two.
+    const answered = tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+    if (REQ_CTX) REQ_CTX.waitUntil(answered); else await answered;
     let sub = await getSub(env, chatId);
     if (!sub && String(chatId) !== ADMIN_CHAT_ID) {
       // Buttons live in old messages forever. After a /reset, a tap on one must
@@ -1010,7 +1059,7 @@ async function handleUpdate(env, update, ctx) {
       const wanted = data.slice(2);
       sub.lang = wanted;
       await putSub(env, chatId, sub);
-      await applyMenu(env, chatId, sub.lang, String(chatId) === ADMIN_CHAT_ID);
+      applyMenuSoon(env, chatId, sub.lang, String(chatId) === ADMIN_CHAT_ID);
       // Always show step two, even when the language is the one already chosen:
       // someone pressing the button again expects the flow to continue, not to
       // sit there doing nothing.
@@ -1037,7 +1086,7 @@ async function handleUpdate(env, update, ctx) {
       sub.jobs_on = choice === "jobs" || choice === "both";
       sub.news_on = choice === "news" || choice === "both";
       await putSub(env, chatId, sub);
-      await applyMenu(env, chatId, sub.lang, String(chatId) === ADMIN_CHAT_ID);
+      applyMenuSoon(env, chatId, sub.lang, String(chatId) === ADMIN_CHAT_ID);
       const n = await countSubs(env);
       const lang2 = sub.lang || "both";
       const jobsOn = sub.jobs_on !== false, newsOn = sub.news_on !== false;
@@ -1056,7 +1105,7 @@ async function handleUpdate(env, update, ctx) {
       if (!sub.welcomed) {
         sub.welcomed = true;
         await putSub(env, chatId, sub);
-        if (!(await queueWelcome(env, chatId, sub))) await sendPackNow(env, chatId, sub, ctx);
+        queueWelcome(env, chatId, sub).then((ok) => { if (!ok) return sendPackNow(env, chatId, sub, ctx); }).catch(() => 0);
       }
       return;
     } else if (data.startsWith("t:")) {
@@ -1107,7 +1156,7 @@ async function handleUpdate(env, update, ctx) {
       }
     } else if (data === "fdone") {
       // Done on step two: keep the four toggles as they are and send the pack.
-      await applyMenu(env, chatId, sub.lang, String(chatId) === ADMIN_CHAT_ID);
+      applyMenuSoon(env, chatId, sub.lang, String(chatId) === ADMIN_CHAT_ID);
       const n2 = await countSubs(env);
       const lang3 = sub.lang || "both";
       const j3 = sub.jobs_on !== false, nw3 = sub.news_on !== false;
@@ -1125,7 +1174,7 @@ async function handleUpdate(env, update, ctx) {
       if (!sub.welcomed) {
         sub.welcomed = true;
         await putSub(env, chatId, sub);
-        if (!(await queueWelcome(env, chatId, sub))) await sendPackNow(env, chatId, sub, ctx);
+        queueWelcome(env, chatId, sub).then((ok) => { if (!ok) return sendPackNow(env, chatId, sub, ctx); }).catch(() => 0);
       }
     }
     return;
@@ -1181,7 +1230,7 @@ async function handleUpdate(env, update, ctx) {
     sub.username = msg.chat.username || sub.username;
     sub.first_name = msg.chat.first_name || sub.first_name;
     await putSub(env, chatId, sub);
-    if (sub.lang) await applyMenu(env, chatId, sub.lang, String(chatId) === ADMIN_CHAT_ID);
+    if (sub.lang) applyMenuSoon(env, chatId, sub.lang, String(chatId) === ADMIN_CHAT_ID);
     if (!sub.lang) {
       await sendCard(env, chatId, "banner-choose", TEXT.choose, langKeyboard());
     } else {
@@ -1332,6 +1381,12 @@ async function startCrawlRun(env) {
   return "dispatch " + r.status;
 }
 
+function labelFor(update) {
+  if (update && update.callback_query) return "tap:" + String((update.callback_query.data || "")).slice(0, 20);
+  const t = (update && update.message && update.message.text) || "";
+  return "cmd:" + (t ? t.split(" ")[0].split("@")[0] : "[other]");
+}
+
 export default {
   async scheduled(event, env, ctx) {
     const cron = (event && event.cron) || "";
@@ -1365,6 +1420,27 @@ export default {
       const pacing = await pacingFor(env, out.map((r) => r.chat_id));
       for (const row of out) if (pacing[String(row.chat_id)]) row.next_at = pacing[String(row.chat_id)];
       return Response.json({ count: out.length, subscribers: out });
+    }
+
+    if (url.pathname === "/admin/timing") {
+      if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
+        return new Response("forbidden", { status: 403 });
+      }
+      return Response.json({ count: TIMINGS.length, timings: TIMINGS });
+    }
+
+    // A hand on the welcome queue: run one pass now and say what it did.
+    if (url.pathname === "/admin/flush") {
+      if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
+        return new Response("forbidden", { status: 403 });
+      }
+      try {
+        const sent = await flushWelcome(env);
+        const doc = await readWelcome(env);
+        return Response.json({ sent, error: null, queue: doc.queue.map((q) => ({ chat: q.chat_id, i: q.i, due: q.due })) });
+      } catch (e) {
+        return Response.json({ sent: 0, error: String((e && e.stack) || e) });
+      }
     }
 
     // One call re-applies the subscriber menu to every chat that has one: the
@@ -1524,17 +1600,31 @@ export default {
     if (request.headers.get("x-telegram-bot-api-secret-token") !== env.WEBHOOK_SECRET) {
       return new Response("forbidden", { status: 403 });
     }
+    REQ_CTX = ctx || null;
+    CALLS = [];
+    const tStart = Date.now();
     const update = await request.json().catch(() => null);
     if (!update) return new Response("bad request", { status: 400 });
     const m0 = update.message;
     const q0 = update.callback_query;
-    await logEvent(env, "in", m0
+    logEvent(env, "in", m0
       ? { chat: String(m0.chat && m0.chat.id), text: String(m0.text || (m0.photo ? "[photo]" : m0.sticker ? "[sticker]" : "[other]")).slice(0, 900) }
       : { chat: String(q0 && q0.message && q0.message.chat && q0.message.chat.id), text: "[" + String(q0 && q0.data) + "]" });
+    const tHandled = Date.now();
     try {
       await handleUpdate(env, update, ctx);
     } catch (err) {
+      markTiming(labelFor(update), tStart, { failed: String((err && err.message) || err) });
       return new Response("error", { status: 500 });
+    }
+    markTiming(labelFor(update), tStart, { handled: tHandled - tStart });
+    if (request.headers.get("x-timing") === "1") {
+      return Response.json({
+        label: labelFor(update),
+        total_ms: Date.now() - tStart,
+        handled_ms: tHandled - tStart,
+        calls: CALLS || [],
+      });
     }
     return new Response("ok");
   },
