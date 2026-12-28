@@ -65,8 +65,9 @@
   "active": true,
   "first_name": "Don't eat my mind",
   "chat_id": "6588348948",
-  "updated_at": "2026-12-28T12:00:59.470Z",
+  "updated_at": "2026-12-28T12:01:02.342Z",
   "parked": true,
-  "lang": "both"
+  "lang": "both",
+  "market_on": false
  }
 ]
