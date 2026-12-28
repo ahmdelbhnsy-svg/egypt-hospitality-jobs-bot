@@ -799,6 +799,128 @@ def post_tip(bot, store, config):
     return 1
 
 
+def plan_entries(store):
+    try:
+        plan = json.loads(store.get_state("plan") or "[]")
+    except ValueError:
+        plan = []
+    return plan if isinstance(plan, list) else []
+
+
+def save_plan(store, plan):
+    store.set_state("plan", json.dumps(plan, ensure_ascii=False))
+
+
+def run_plan(bot, store, config):
+    """Post anything the owner scheduled for a particular hour.
+
+    Planned posts are explicit, so they ignore the daily cap; the normal pacer
+    keeps its own budget untouched and cannot double-post on top of them.
+    """
+    plan = plan_entries(store)
+    if not plan:
+        return 0
+    if not posting_window_open():
+        return 0
+    now = datetime.now(ZoneInfo("Africa/Cairo"))
+    posted = 0
+    used = set()
+    for entry in plan:
+        if entry.get("done"):
+            continue
+        try:
+            due = datetime.fromisoformat(entry["at"])
+        except (KeyError, ValueError):
+            entry["done"] = True
+            continue
+        if due.tzinfo is None:
+            due = due.replace(tzinfo=ZoneInfo("Africa/Cairo"))
+        if now < due:
+            continue
+        kind = entry.get("kind")
+        if config.dry_run or bot is None:
+            log("DRY-RUN plan %s %s" % (entry.get("at"), kind))
+            entry["done"] = True
+            continue
+        contact = store.get_state("contact_block") != "off"
+        markup = render.contact_keyboard() if contact else None
+        if kind == "tips":
+            path = os.path.join(getattr(store, "path", "data"), "content_bank.json")
+            try:
+                bank = json.load(open(path, encoding="utf-8"))
+            except (OSError, ValueError):
+                bank = []
+            if not bank:
+                log("plan: no content bank")
+                entry["done"] = True
+                continue
+            index = int(store.get_state("tip_index") or 0) % len(bank)
+            item = bank[index]
+            text = render.render_tip(item, "both", contact=contact)
+            renderer, out_kind = render.render_tip, "tips"
+            uid = "tip:%s" % (item.get("id") or index)
+        else:
+            renderer = render.render_job if kind == "jobs" else render.render_news
+            pending = store.pending_channel(kind, limit=500)
+            pending = [i for i in pending if (i.get("employer") if kind == "jobs" else i.get("source_label"))
+                       and i.get("uid") not in used]
+            pending.sort(key=lambda i: i.get("posted_at") or "", reverse=True)
+            if not pending:
+                log("plan: nothing pending for %s" % kind)
+                entry["done"] = True
+                continue
+            item = pending[0]
+            text = renderer(item, "both", contact=contact)
+            out_kind = kind
+            uid = item.get("uid")
+            used.add(uid)
+        note = (entry.get("note") or "").strip()
+        if note:
+            text = "%s\n\n%s" % (text, note)
+        try:
+            sent = None
+            if store.get_state("cards") == "on" and len(text) <= CARD_CAPTION_LIMIT:
+                try:
+                    with tempfile.TemporaryDirectory() as tmp:
+                        image = render_card(item, tmp, out_kind)
+                        sent = bot.send_photo(config.channel, image, caption=text,
+                                              reply_markup=markup)
+                    if uid:
+                        remember_card(store, uid, sent)
+                    log("plan: %s card sent (%s)" % (out_kind, (text or "")[:40]))
+                except Exception as exc:
+                    log("plan card failed, text instead: %s" % exc)
+                    sent = None
+            if sent is None:
+                sent = bot.send(config.channel, text, reply_markup=markup)
+        except TelegramError as exc:
+            log("plan: %s post failed: %s" % (kind, exc))
+            break
+        mid = (sent or {}).get("message_id")
+        if kind == "tips":
+            store.set_state("tip_index", str(int(store.get_state("tip_index") or 0) + 1))
+            store.set_state("tip_day", now.strftime("%Y-%m-%d"))
+        elif uid:
+            store.mark_channel([uid])
+        store.set_state("last_channel_msg", str(mid or ""))
+        store.set_state("channel_last_at",
+                        datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        poll = entry.get("poll")
+        if poll and mid:
+            try:
+                sent_poll = bot.send_poll(config.channel, poll.get("question") or "",
+                                          poll.get("options") or [])
+                log("plan: poll message id %s" % ((sent_poll or {}).get("message_id")))
+            except TelegramError as exc:
+                log("plan: poll failed: %s" % exc)
+        entry["done"] = True
+        entry["message_id"] = mid
+        posted += 1
+        log("plan: posted %s for %s (message %s)" % (kind, entry.get("at"), mid))
+    save_plan(store, plan)
+    return posted
+
+
 def broadcast(bot, store, config):
     total = 0
     # The tip goes first: it owns the slot it reserved, and after it posts the
@@ -861,6 +983,10 @@ def main():
     sync_admin_state(store, config)
     publish_welcome_packs(store, config)
     broadcast(bot, store, config)
+    try:
+        run_plan(bot, store, config)
+    except Exception as exc:  # a plan must never take a run down
+        log("plan: skipped (%s)" % exc)
     log("subscribers=%d" % store.subscriber_count())
     return 0
 

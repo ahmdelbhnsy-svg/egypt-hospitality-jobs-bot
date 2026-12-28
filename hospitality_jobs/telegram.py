@@ -145,6 +145,14 @@ class Telegram:
             payload["reply_markup"] = reply_markup
         return self.call("sendPhoto", payload)
 
+    def send_poll(self, chat_id, question, options, anonymous=True):
+        """A poll collects answers without needing a handler for every tap."""
+        payload = {"chat_id": chat_id, "question": question[:300],
+                   "options": [str(o)[:100] for o in options[:10]],
+                   "is_anonymous": bool(anonymous),
+                   "allows_multiple_answers": True}
+        return self.call("sendPoll", payload)
+
     def updates(self, offset=None, limit=50, timeout=0):
         payload = {"limit": limit, "timeout": timeout,
                    "allowed_updates": ["message", "callback_query"]}
