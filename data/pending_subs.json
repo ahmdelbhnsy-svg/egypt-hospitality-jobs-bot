@@ -1,18 +1,5 @@
 [
  {
-  "chat_id": "464712728",
-  "lang": "both",
-  "jobs_on": true,
-  "news_on": true,
-  "tips_on": true,
-  "market_on": true,
-  "active": true,
-  "username": "",
-  "first_name": "Ahmed",
-  "subscribed_at": "2026-12-28T10:45:37.789Z",
-  "welcomed": false
- },
- {
   "jobs_on": true,
   "news_on": true,
   "active": true,
@@ -28,5 +15,19 @@
   "tips_on": false,
   "market_on": false,
   "updated_at": "2026-12-28T10:51:55.503Z"
+ },
+ {
+  "jobs_on": true,
+  "news_on": true,
+  "subscribed_at": "2026-12-28T10:16:39.655Z",
+  "active": true,
+  "username": "Ahmd_Albhnsy",
+  "first_name": "Ahmed",
+  "chat_id": "464712728",
+  "updated_at": "2026-12-28T10:53:57.627Z",
+  "lang": "both",
+  "tips_on": true,
+  "market_on": true,
+  "welcomed": true
  }
 ]
