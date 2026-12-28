@@ -41,15 +41,15 @@
   "welcomed": true
  },
  {
-  "jobs_on": true,
-  "news_on": true,
+  "jobs_on": false,
+  "news_on": false,
   "subscribed_at": "2026-12-28T11:31:31.211Z",
   "active": true,
   "first_name": "Hany",
   "chat_id": "1474485145",
-  "updated_at": "2026-12-28T11:31:48.470Z",
+  "updated_at": "2026-12-28T11:31:50.064Z",
   "lang": "en",
-  "tips_on": true,
-  "market_on": true
+  "tips_on": false,
+  "market_on": false
  }
 ]
