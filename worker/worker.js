@@ -195,24 +195,89 @@ async function countSubs(env) {
 
 const ADMIN_CHAT_ID = "464712728";
 
+// -------------------------------------------------------------- feedback ---
+// A complaint, a problem or a suggestion: the type is a tap, the text is one
+// message, the phone is optional and only ever comes from a share tap. Every
+// record is stored so the day can be summarised, and it reaches the owner as a
+// DM the moment it is sent.
+const FB_TYPES = {
+  c: { ar: "شكوى", en: "Complaint", emoji: "\u26A0\uFE0F" },
+  p: { ar: "مشكلة", en: "Problem", emoji: "\u{1F6E0}" },
+  s: { ar: "اقتراح", en: "Suggestion", emoji: "\u{1F4A1}" },
+};
+const FB = {
+  pick: {
+    ar: "عندك شكوى أو مشكلة أو اقتراح؟\nاختار النوع الأول:",
+    en: "A complaint, a problem or a suggestion?\nPick the type first:",
+  },
+  ask: {
+    ar: "اكتب كلامك في رسالة واحدة، وأنا هوصّله.\nلو تحب نرجعلك، ابعت رقمك بالزرار تحت — من غير الرقم عادي، الاسم والـ username كفاية.",
+    en: "Write it in one message and I will pass it on.\nIf you want a reply, share your number with the button below - without it is fine, your name and username are enough.",
+  },
+  contactOk: {
+    ar: "وصل الرقم. اكتب كلامك دلوقتي في رسالة واحدة.",
+    en: "Got the number. Now write it in one message.",
+  },
+  thanks: {
+    ar: "وصلني كلامك \u2705 هيتقرا وهيتعامل بجدية. مفيش وعد بوقت رد، بس مش هيضيع.",
+    en: "Got it \u2705 It will be read and taken seriously. No promised reply time, but it will not be lost.",
+  },
+  nothing: {
+    ar: "مفيش كلام لسه. ابعت /feedback تاني لو حابب.",
+    en: "Nothing was pending. Send /feedback again if you like.",
+  },
+};
+const fbLabel = (code, lang) => {
+  const t = FB_TYPES[code];
+  if (!t) return code;
+  return lang === "ar" ? t.emoji + " " + t.ar : lang === "en" ? t.emoji + " " + t.en : t.emoji + " " + t.ar + " / " + t.en;
+};
+const fbPickKeyboard = () => ({
+  inline_keyboard: [
+    [{ text: fbLabel("c", "both"), callback_data: "fbt:c" }],
+    [{ text: fbLabel("p", "both"), callback_data: "fbt:p" }],
+    [{ text: fbLabel("s", "both"), callback_data: "fbt:s" }],
+  ],
+});
+const contactKeyboard = () => ({
+  keyboard: [
+    [{ text: "\u{1F4F1} شارك رقمك / Share my number", request_contact: true }],
+    [{ text: "من غير الرقم / Without it" }],
+  ],
+  resize_keyboard: true,
+  one_time_keyboard: true,
+});
+const fbKey = (chatId) => "fb:state:" + chatId;
+async function fbState(env, chatId) {
+  const raw = await env.SUBS.get(fbKey(chatId));
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (e) { return null; }
+}
+function cairoStamp(date) {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo", day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hour12: false,
+  }).format(date) + " EET";
+}
+
 // ---------------------------------------------------------- command menus ---
 // Telegram shows a chat's own command list when one is set for that chat, and the
 // bot's default list otherwise. So a subscriber's menu follows the language they
 // chose inside the bot, not their Telegram app language. The default list (set on
 // the bot itself) is bilingual, Arabic first.
 const CMD_BASE = {
-  ar: { start: "\u0627\u0628\u062f\u0623", settings: "\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0648\u0627\u0644\u0644\u063a\u0629", links: "\u0642\u0646\u0648\u0627\u062a\u0646\u0627", reset: "\u0627\u0645\u0633\u062d \u0628\u064a\u0627\u0646\u0627\u062a\u064a", stop: "\u0625\u064a\u0642\u0627\u0641 \u0627\u0644\u0631\u0633\u0627\u0626\u0644" },
-  en: { start: "Start", settings: "Settings and language", links: "Our channels", reset: "Erase my record", stop: "Stop messages" },
+  ar: { start: "\u0627\u0628\u062f\u0623", settings: "\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0648\u0627\u0644\u0644\u063a\u0629", links: "\u0642\u0646\u0648\u0627\u062a\u0646\u0627", feedback: "\u0634\u0643\u0648\u0649 \u0623\u0648 \u0627\u0642\u062a\u0631\u0627\u062d", reset: "\u0627\u0645\u0633\u062d \u0628\u064a\u0627\u0646\u0627\u062a\u064a", stop: "\u0625\u064a\u0642\u0627\u0641 \u0627\u0644\u0631\u0633\u0627\u0626\u0644" },
+  en: { start: "Start", settings: "Settings and language", links: "Our channels", feedback: "Complaint or suggestion", reset: "Erase my record", stop: "Stop messages" },
 };
 const CMD_ADMIN = {
-  ar: { subs: "\u0627\u0644\u0645\u0634\u062a\u0631\u0643\u064a\u0646 (\u0623\u062f\u0645\u0646)", stats: "\u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0629 \u0648\u0627\u0644\u0637\u0627\u0628\u0648\u0631 (\u0623\u062f\u0645\u0646)", queue: "\u0627\u0644\u0637\u0627\u0628\u0648\u0631 (\u0623\u062f\u0645\u0646)", sources: "\u062d\u0627\u0644\u0629 \u0627\u0644\u0645\u0635\u0627\u062f\u0631 (\u0623\u062f\u0645\u0646)", find: "\u062f\u0648\u0651\u0631 \u0639\u0644\u0649 \u0648\u0638\u064a\u0641\u0629 (\u0623\u062f\u0645\u0646)", pause: "\u0648\u0642\u0651\u0641 \u0627\u0644\u0642\u0646\u0627\u0629 (\u0623\u062f\u0645\u0646)", resume: "\u0634\u063a\u0651\u0644 \u0627\u0644\u0642\u0646\u0627\u0629 (\u0623\u062f\u0645\u0646)", post: "\u0627\u0646\u0634\u0631 \u0641\u064a \u0627\u0644\u0642\u0646\u0627\u0629 (\u0623\u062f\u0645\u0646)" },
-  en: { subs: "Subscribers (admin)", stats: "Today and queue (admin)", queue: "Queue (admin)", sources: "Source health (admin)", find: "Search open roles (admin)", pause: "Pause channel (admin)", resume: "Resume channel (admin)", post: "Publish to channel (admin)" },
+  ar: { fb: "\u0627\u0644\u0634\u0643\u0627\u0648\u0649 \u0648\u0627\u0644\u0627\u0642\u062a\u0631\u0627\u062d\u0627\u062a (\u0623\u062f\u0645\u0646)", subs: "\u0627\u0644\u0645\u0634\u062a\u0631\u0643\u064a\u0646 (\u0623\u062f\u0645\u0646)", stats: "\u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0629 \u0648\u0627\u0644\u0637\u0627\u0628\u0648\u0631 (\u0623\u062f\u0645\u0646)", queue: "\u0627\u0644\u0637\u0627\u0628\u0648\u0631 (\u0623\u062f\u0645\u0646)", sources: "\u062d\u0627\u0644\u0629 \u0627\u0644\u0645\u0635\u0627\u062f\u0631 (\u0623\u062f\u0645\u0646)", find: "\u062f\u0648\u0651\u0631 \u0639\u0644\u0649 \u0648\u0638\u064a\u0641\u0629 (\u0623\u062f\u0645\u0646)", pause: "\u0648\u0642\u0651\u0641 \u0627\u0644\u0642\u0646\u0627\u0629 (\u0623\u062f\u0645\u0646)", resume: "\u0634\u063a\u0651\u0644 \u0627\u0644\u0642\u0646\u0627\u0629 (\u0623\u062f\u0645\u0646)", post: "\u0627\u0646\u0634\u0631 \u0641\u064a \u0627\u0644\u0642\u0646\u0627\u0629 (\u0623\u062f\u0645\u0646)" },
+  en: { subs: "Subscribers (admin)", stats: "Today and queue (admin)", queue: "Queue (admin)", sources: "Source health (admin)", find: "Search open roles (admin)", pause: "Pause channel (admin)", resume: "Resume channel (admin)", post: "Publish to channel (admin)", fb: "Feedback today (admin)" },
 };
 function commandsFor(lang, admin) {
   const pick2 = (table, c) => (lang === "ar" ? table.ar[c] : lang === "en" ? table.en[c] : table.ar[c] + " / " + table.en[c]);
-  const out = ["start", "settings", "links", "reset", "stop"].map((c) => ({ command: c, description: pick2(CMD_BASE, c) }));
+  const out = ["start", "settings", "links", "feedback", "reset", "stop"].map((c) => ({ command: c, description: pick2(CMD_BASE, c) }));
   if (admin) {
-    for (const c of ["subs", "stats", "queue", "sources", "find", "pause", "resume", "post"]) {
+    for (const c of ["subs", "stats", "queue", "sources", "find", "pause", "resume", "post", "fb"]) {
       out.push({ command: c, description: pick2(CMD_ADMIN, c) });
     }
   }
@@ -495,6 +560,49 @@ async function recordReaction(env, update) {
   await env.SUBS.put(key2, JSON.stringify(cur), { expirationTtl: 60 * 60 * 24 * 45 });
 }
 
+const fbEscape = (t) => String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const FB_SKIP = /^(\u0645\u0646 \u063a\u064a\u0631 \u0627\u0644\u0631\u0642\u0645|without it)/i;
+
+async function deliverFeedback(env, msg, st, lang) {
+  const chatId = msg.chat.id;
+  const text = String(msg.text || "").trim().slice(0, 3000);
+  if (!text) return;
+  const type = FB_TYPES[st.type] ? st.type : "s";
+  const at = new Date();
+  const name = [msg.chat.first_name, msg.chat.last_name].filter(Boolean).join(" ") || "\u2014";
+  const username = msg.chat.username ? "@" + msg.chat.username : "\u2014";
+  const phone = st.phone || "\u0645\u0634 \u0645\u062a\u0627\u062d / not shared";
+  const record = { type, text, name, username: msg.chat.username || "", phone: st.phone || "", chat_id: chatId, at: at.toISOString(), lang: lang || "both" };
+  await env.SUBS.put("fb:rec:" + at.toISOString() + ":" + chatId, JSON.stringify(record),
+    { expirationTtl: 60 * 60 * 24 * 120 });
+  const dayKey = "fb:day:" + cairoToday();
+  let day = [];
+  try { day = JSON.parse((await env.SUBS.get(dayKey)) || "[]"); } catch (e) { day = []; }
+  day.push({ type, chat_id: chatId, name, at: at.toISOString() });
+  await env.SUBS.put(dayKey, JSON.stringify(day), { expirationTtl: 60 * 60 * 24 * 120 });
+  const t = FB_TYPES[type];
+  const body = [
+    t.emoji + " <b>" + t.ar + " / " + t.en + "</b>",
+    "",
+    "<b>\u0645\u0646 / From:</b> " + fbEscape(name),
+    "<b>\u0627\u0644\u0631\u0642\u0645 / Phone:</b> " + fbEscape(phone),
+    "<b>Username:</b> " + fbEscape(username),
+    "<b>Chat:</b> " + chatId,
+    "<b>\u0627\u0644\u0648\u0642\u062a / When:</b> " + cairoStamp(at),
+    "",
+    "\u2014\u2014\u2014",
+    fbEscape(text),
+  ].join("\n");
+  await tg(env, "sendMessage", { chat_id: ADMIN_CHAT_ID, text: body, parse_mode: "HTML" });
+  await tg(env, "sendMessage", {
+    chat_id: chatId,
+    text: FB.thanks.ar + "\n\n" + FB.thanks.en,
+    parse_mode: "HTML",
+    reply_markup: { remove_keyboard: true },
+  });
+  await env.SUBS.delete(fbKey(chatId));
+}
+
 async function handleUpdate(env, update, ctx) {
   if (update.message_reaction || update.message_reaction_count) {
     await recordReaction(env, update);
@@ -517,6 +625,19 @@ async function handleUpdate(env, update, ctx) {
       return;
     }
     const data = q.data || "";
+    if (data.startsWith("fbt:")) {
+      const type = data.slice(4);
+      if (!FB_TYPES[type]) return;
+      await env.SUBS.put(fbKey(chatId), JSON.stringify({ type, at: new Date().toISOString() }),
+        { expirationTtl: 60 * 60 * 24 });
+      await tg(env, "sendMessage", {
+        chat_id: chatId,
+        text: FB.ask.ar + "\n\n" + FB.ask.en,
+        parse_mode: "HTML",
+        reply_markup: contactKeyboard(),
+      });
+      return;
+    }
     if (data.startsWith("c:")) {
       if (String(chatId) !== ADMIN_CHAT_ID) return;
       const was = (await env.SUBS.get("admin:contact_block")) !== "off";
@@ -652,6 +773,21 @@ async function handleUpdate(env, update, ctx) {
 
   const msg = update.message;
   if (!msg || !msg.chat) return;
+  if (msg.contact) {
+    const st0 = await fbState(env, msg.chat.id);
+    const phone = (msg.contact.phone_number || "").trim();
+    if (st0 && phone) {
+      st0.phone = phone;
+      await env.SUBS.put(fbKey(msg.chat.id), JSON.stringify(st0), { expirationTtl: 60 * 60 * 24 });
+      await tg(env, "sendMessage", {
+        chat_id: msg.chat.id,
+        text: FB.contactOk.ar + "\n\n" + FB.contactOk.en,
+        parse_mode: "HTML",
+        reply_markup: { remove_keyboard: true },
+      });
+    }
+    return;
+  }
   if (!msg.text) {
     // photos, stickers, voice notes: say what this bot reads instead of silence
     const s0 = await getSub(env, msg.chat.id);
@@ -672,6 +808,21 @@ async function handleUpdate(env, update, ctx) {
   let sub = await getSub(env, chatId);
   const lang = (sub && sub.lang) || "both";
 
+  const fbPending = await fbState(env, chatId);
+  if (fbPending && !msg.text.startsWith("/")) {
+    if (FB_SKIP.test(msg.text.trim())) {
+      await tg(env, "sendMessage", {
+        chat_id: chatId,
+        text: FB.ask.ar.split("\n")[0] + "\n\n" + FB.ask.en.split("\n")[0],
+        parse_mode: "HTML",
+        reply_markup: { remove_keyboard: true },
+      });
+      return;
+    }
+    await deliverFeedback(env, msg, fbPending, lang);
+    return;
+  }
+
   if (cmd === "/start") {
     sub = sub || { jobs_on: true, news_on: true };
     if (!sub.subscribed_at) sub.subscribed_at = new Date().toISOString();
@@ -688,8 +839,44 @@ async function handleUpdate(env, update, ctx) {
     }
     return;
   }
-  const ADMIN_ONLY = ["/subs", "/stats", "/queue", "/sources", "/find", "/pause", "/resume", "/post"];
+  if (cmd === "/feedback") {
+    await tg(env, "sendMessage", {
+      chat_id: chatId,
+      text: FB.pick.ar + "\n\n" + FB.pick.en,
+      parse_mode: "HTML",
+      reply_markup: fbPickKeyboard(),
+    });
+    return;
+  }
+  const ADMIN_ONLY = ["/subs", "/stats", "/queue", "/sources", "/find", "/pause", "/resume", "/post", "/fb"];
   if (ADMIN_ONLY.includes(cmd) && String(chatId) !== ADMIN_CHAT_ID) return; // silence, always
+  if (cmd === "/fb") {
+    if (String(chatId) !== ADMIN_CHAT_ID) return;
+    const dayKey = "fb:day:" + cairoToday();
+    let day = [];
+    try { day = JSON.parse((await env.SUBS.get(dayKey)) || "[]"); } catch (e) { day = []; }
+    if (!day.length) {
+      await tg(env, "sendMessage", { chat_id: chatId, text: "\u0645\u0641\u064a\u0634 \u0634\u0643\u0627\u0648\u0649 \u0623\u0648 \u0627\u0642\u062a\u0631\u0627\u062d\u0627\u062a \u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0629.\nNo feedback today.", parse_mode: "HTML" });
+      return;
+    }
+    const counts = { c: 0, p: 0, s: 0 };
+    for (const r of day) counts[r.type] = (counts[r.type] || 0) + 1;
+    const lines = [
+      "\u{1F4CB} <b>\u0627\u0644\u0634\u0643\u0627\u0648\u0649 \u0648\u0627\u0644\u0627\u0642\u062a\u0631\u0627\u062d\u0627\u062a \u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0629 / Feedback today</b>",
+      "",
+      "\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a / total: <b>" + day.length + "</b>",
+      "\u26A0\uFE0F \u0634\u0643\u0627\u0648\u0649 / complaints: " + (counts.c || 0),
+      "\u{1F6E0} \u0645\u0634\u0627\u0643\u0644 / problems: " + (counts.p || 0),
+      "\u{1F4A1} \u0627\u0642\u062a\u0631\u0627\u062d\u0627\u062a / suggestions: " + (counts.s || 0),
+      "",
+    ];
+    for (const r of day.slice(-8)) {
+      const t = FB_TYPES[r.type] || FB_TYPES.s;
+      lines.push(t.emoji + " " + fbEscape(r.name || "") + " \u00b7 " + cairoStamp(new Date(r.at)));
+    }
+    await tg(env, "sendMessage", { chat_id: chatId, text: lines.join("\n"), parse_mode: "HTML" });
+    return;
+  }
   if (cmd === "/stats") {
     await tg(env, "sendMessage", { chat_id: chatId, text: await statsText(env), parse_mode: "HTML" });
     return;
