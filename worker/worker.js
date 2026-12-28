@@ -1033,6 +1033,11 @@ async function handleUpdate(env, update, ctx) {
     const answered = tg(env, "answerCallbackQuery", { callback_query_id: q.id });
     if (REQ_CTX) REQ_CTX.waitUntil(answered); else await answered;
     let sub = await getSub(env, chatId);
+    // The owner is an admin and a subscriber at once. His record can be missing
+    // for a moment (a refused write, a fresh account), and a tap must still work.
+    if (!sub && isAdmin(chatId)) {
+      sub = { chat_id: String(chatId), jobs_on: true, news_on: true, lang: null, active: true };
+    }
     if (!sub && !isAdmin(chatId)) {
       // Buttons live in old messages forever. After a /reset, a tap on one must
       // not quietly put the person back in the store.
