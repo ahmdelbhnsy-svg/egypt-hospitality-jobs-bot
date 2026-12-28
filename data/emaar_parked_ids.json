@@ -1,0 +1,47 @@
+[
+ {
+  "chat": "8772032724",
+  "p1_ok": true,
+  "p1_id": 665,
+  "p1_err": null,
+  "p2_ok": true,
+  "p2_id": 666,
+  "p2_err": null
+ },
+ {
+  "chat": "1202909120",
+  "p1_ok": true,
+  "p1_id": 667,
+  "p1_err": null,
+  "p2_ok": true,
+  "p2_id": 668,
+  "p2_err": null
+ },
+ {
+  "chat": "1474485145",
+  "p1_ok": true,
+  "p1_id": 669,
+  "p1_err": null,
+  "p2_ok": true,
+  "p2_id": 670,
+  "p2_err": null
+ },
+ {
+  "chat": "5044276554",
+  "p1_ok": true,
+  "p1_id": 671,
+  "p1_err": null,
+  "p2_ok": true,
+  "p2_id": 672,
+  "p2_err": null
+ },
+ {
+  "chat": "8772185533",
+  "p1_ok": true,
+  "p1_id": 673,
+  "p1_err": null,
+  "p2_ok": true,
+  "p2_id": 674,
+  "p2_err": null
+ }
+]

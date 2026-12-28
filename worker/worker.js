@@ -46,6 +46,10 @@ async function kvPut(env, key, value, opts = {}) {
 }
 
 async function logEvent(env, kind, data) {
+  // A log line per message costs one KV write per message, and a thousand
+  // writes a day is the whole budget: the owner's own traffic and failures are
+  // worth a line, a stranger's every tap is not.
+  if (kind !== "err" && !isAdmin(data && data.chat)) return;
   const work = (async () => {
     try {
       const at = new Date().toISOString();
@@ -89,8 +93,12 @@ async function tg(env, method, payload) {
   // in front of the reply.
   if (json && json.ok && json.result && json.result.message_id &&
       (method === "sendMessage" || method === "sendPhoto")) {
-    const work = kvPut(env, "sent:" + payload.chat_id + ":" + json.result.message_id,
-      new Date().toISOString(), { put: { expirationTtl: 172800 } });
+    // Only the owner's chat: /admin/del exists to take back test messages, and a
+    // record per message for every chat is what ate the daily write budget.
+    const work = isAdmin(payload.chat_id)
+      ? kvPut(env, "sent:" + payload.chat_id + ":" + json.result.message_id,
+        new Date().toISOString(), { put: { expirationTtl: 172800 } })
+      : Promise.resolve(false);
     if (REQ_CTX) REQ_CTX.waitUntil(work); else work.catch(() => 0);
   }
   if (method === "sendMessage") {
@@ -410,6 +418,30 @@ async function removeParked(env, chatId) {
       content: btoa(unescape(encodeURIComponent(JSON.stringify(kept, null, 1)))),
       sha: data.sha,
     });
+    return put.ok;
+  } catch (e) { return false; }
+}
+
+// Feedback that KV refused goes into the repo, beside the parked subscribers,
+// so the owner still gets it and the crawler can replay it.
+async function parkFeedback(env, record) {
+  const path = "data/pending_feedback.json";
+  try {
+    let list = [];
+    let sha = null;
+    const cur = await githubFile(env, "GET", null, path);
+    if (cur.ok) {
+      const data = await cur.json();
+      sha = data.sha;
+      try { list = JSON.parse(decodeURIComponent(escape(atob((data.content || "").replace(/\n/g, ""))))) || []; }
+      catch (e) { list = []; }
+    }
+    list.push(record);
+    const put = await githubFile(env, "PUT", {
+      message: "parked feedback " + record.chat_id,
+      content: btoa(unescape(encodeURIComponent(JSON.stringify(list, null, 1)))),
+      ...(sha ? { sha } : {}),
+    }, path);
     return put.ok;
   } catch (e) { return false; }
 }
@@ -1124,13 +1156,16 @@ async function deliverFeedback(env, msg, st, lang) {
   const username = msg.chat.username ? "@" + msg.chat.username : "\u2014";
   const phone = st.phone || "\u0645\u0634 \u0645\u062a\u0627\u062d / not shared";
   const record = { type, text, name, username: msg.chat.username || "", phone: st.phone || "", chat_id: chatId, at: at.toISOString(), lang: lang || "both" };
-  await env.SUBS.put("fb:rec:" + at.toISOString() + ":" + chatId, JSON.stringify(record),
-    { expirationTtl: 60 * 60 * 24 * 120 });
+  // A refused write must not lose what the person took the trouble to write.
+  const stored = await kvPut(env, "fb:rec:" + at.toISOString() + ":" + chatId,
+    JSON.stringify(record), { put: { expirationTtl: 60 * 60 * 24 * 120 } });
+  if (!stored) await parkFeedback(env, record);
   const dayKey = "fb:day:" + cairoToday();
   let day = [];
   try { day = JSON.parse((await env.SUBS.get(dayKey)) || "[]"); } catch (e) { day = []; }
   day.push({ type, chat_id: chatId, name, at: at.toISOString() });
-  await env.SUBS.put(dayKey, JSON.stringify(day), { expirationTtl: 60 * 60 * 24 * 120 });
+  const dayStored = await kvPut(env, dayKey, JSON.stringify(day), { put: { expirationTtl: 60 * 60 * 24 * 120 } });
+  if (!dayStored && stored) await parkFeedback(env, record);
   const t = FB_TYPES[type];
   const body = [
     t.emoji + " <b>" + t.ar + " / " + t.en + "</b>",
@@ -1146,7 +1181,7 @@ async function deliverFeedback(env, msg, st, lang) {
   ].join("\n");
   for (const owner of ADMIN_IDS) await sendCard(env, owner, "banner-feedback", body, null);
   await sendCard(env, chatId, "banner-thanks", FB.thanks.ar + "\n\n" + FB.thanks.en, { remove_keyboard: true });
-  await env.SUBS.delete(fbKey(chatId));
+  try { await env.SUBS.delete(fbKey(chatId)); } catch (e) { /* the state expires on its own */ }
 }
 
 async function handleUpdate(env, update, ctx) {
