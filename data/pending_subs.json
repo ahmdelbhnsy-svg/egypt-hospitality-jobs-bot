@@ -30,10 +30,10 @@
  },
  {
   "chat_id": "1202909120",
-  "jobs_on": true,
+  "jobs_on": false,
   "news_on": true,
-  "lang": "both",
+  "lang": null,
   "active": true,
-  "updated_at": "2026-12-28T11:09:26.426Z"
+  "updated_at": "2026-12-28T11:09:31.177Z"
  }
 ]
