@@ -372,28 +372,34 @@ async function postDraft(env, chatId, text) {
 // is never followed by silence. The crawl renders the packs into KV after each
 // run; the Worker only picks and sends them.
 async function welcomePack(env, sub) {
+  // One item per message: at most two roles, then a short closing line, then at
+  // most one news item. The crawler renders every piece at crawl time, so a pack
+  // always carries the current post shape - the old single bundled key is gone.
   const lang = sub.lang || "both";
-  const jobs = await env.SUBS.get("welcome:jobs:" + lang);
-  const news = await env.SUBS.get("welcome:news:" + lang);
   const jobsOn = sub.jobs_on !== false;
   const newsOn = sub.news_on !== false;
-  const head = lang === "en"
-    ? "\u{1F44B} <b>Here is what is open right now</b>"
-    : lang === "ar"
-      ? "\u{1F44B} <b>أول اللي مفتوح دلوقتي</b>"
-      : "\u{1F44B} <b>أول اللي مفتوح دلوقتي / Here is what is open right now</b>";
-  const blocks = [];
-  if (jobsOn && jobs) blocks.push(jobs);
-  if (newsOn && news && (blocks.join("\n\n").length + news.length) < 3800) blocks.push(news);
-  if (!blocks.length) {
+  const out = [];
+  if (jobsOn) {
+    for (const n of [1, 2]) {
+      const text = await env.SUBS.get("welcome:job:" + n + ":" + lang);
+      if (text) out.push(text);
+    }
+  }
+  const close = await env.SUBS.get("welcome:close:" + lang);
+  if (close) out.push(close);
+  if (newsOn) {
+    const news = await env.SUBS.get("welcome:news:" + lang);
+    if (news) out.push(news);
+  }
+  if (!out.length) {
     const empty = lang === "en"
       ? "Nothing is open right now. The first roles will arrive here the moment they are found."
       : lang === "ar"
         ? "مفيش وظائف متاحة دلوقتي. أول ما نلاقي وظائف جديدة هتوصلك هنا."
         : "مفيش وظائف متاحة دلوقتي. أول ما نلاقي وظائف جديدة هتوصلك هنا.\n\nNothing is open right now - the first roles will arrive here the moment they are found.";
-    return head + "\n\n" + empty;
+    out.push(empty);
   }
-  return head + "\n\n" + blocks.join("\n\n");
+  return out;
 }
 
 function feedState(sub, lang) {
@@ -489,7 +495,7 @@ async function recordReaction(env, update) {
   await env.SUBS.put(key2, JSON.stringify(cur), { expirationTtl: 60 * 60 * 24 * 45 });
 }
 
-async function handleUpdate(env, update) {
+async function handleUpdate(env, update, ctx) {
   if (update.message_reaction || update.message_reaction_count) {
     await recordReaction(env, update);
     return;
@@ -606,7 +612,18 @@ async function handleUpdate(env, update) {
       if (!sub.welcomed) {
         sub.welcomed = true;
         await putSub(env, chatId, sub);
-        await tg(env, "sendMessage", { chat_id: chatId, text: await welcomePack(env, sub), parse_mode: "HTML" });
+        const pack = await welcomePack(env, sub);
+        await tg(env, "sendMessage", { chat_id: chatId, text: pack[0], parse_mode: "HTML" });
+        if (pack.length > 1) {
+          const rest = pack.slice(1);
+          const job = (async () => {
+            for (const text of rest) {
+              await new Promise((resolve) => setTimeout(resolve, 3000));
+              await tg(env, "sendMessage", { chat_id: chatId, text, parse_mode: "HTML" });
+            }
+          })();
+          if (ctx) ctx.waitUntil(job); else await job;
+        }
       }
       return;
     } else if (data.startsWith("t:")) {
@@ -789,7 +806,7 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(startCrawlRun(env));
   },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     // The crawl reads the subscriber list here.
@@ -882,7 +899,7 @@ export default {
       ? { chat: String(m0.chat && m0.chat.id), text: String(m0.text || (m0.photo ? "[photo]" : m0.sticker ? "[sticker]" : "[other]")).slice(0, 900) }
       : { chat: String(q0 && q0.message && q0.message.chat && q0.message.chat.id), text: "[" + String(q0 && q0.data) + "]" });
     try {
-      await handleUpdate(env, update);
+      await handleUpdate(env, update, ctx);
     } catch (err) {
       return new Response("error", { status: 500 });
     }
