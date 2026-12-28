@@ -13,11 +13,12 @@ from .models import norm
 
 FEEDS = [
     # (source id, url, language, requires_egypt_mention)
-    ("egyptianstreets", "https://egyptianstreets.com/feed/", "en", False),
-    ("egyptindependent", "https://www.egyptindependent.com/feed/", "en", False),
+    # Egypt first: the tourism tag of an Egyptian daily, then the Arabic
+    # business dailies that carry ministry and hotel-opening news.
+    ("egyptindependent", "https://www.egyptindependent.com/tag/tourism/feed/", "en", False),
     ("alborsa", "https://www.alborsaanews.com/feed", "ar", False),
-    ("hapijournal", "https://www.hapijournal.com/feed/", "ar", False),
     ("amwalalghad", "https://www.amwalalghad.com/feed", "ar", False),
+    # Trade press, kept for hotel and tourism context, Egypt-only by filter.
     ("skift", "https://skift.com/feed/", "en", True),
     ("traveldailynews", "https://www.traveldailynews.com/feed/", "en", True),
 ]
