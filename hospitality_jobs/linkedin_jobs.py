@@ -21,7 +21,7 @@ from .models import Job
 SEARCH_URL = ("https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings"
               "/search?keywords={kw}&location=Egypt&start=0")
 KEYWORDS = ["hotel", "restaurant", "hospitality"]
-MAX_SEARCHES = 3
+MAX_SEARCHES = 1   # one search a run; the endpoint pushes back fast
 INTERVAL_MINUTES = 60
 HEADERS = {
     "User-Agent": ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -111,8 +111,13 @@ def linkedin(seen):
             pass
 
     store.set_state("linkedin_last_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    # Rotate the keyword by day so each day gets one useful search instead of
+    # three on day one and two dead days after the rate limit lands.
+    day_number = datetime.now(timezone.utc).toordinal()
+    start = day_number % len(KEYWORDS)
+    ordered = KEYWORDS[start:] + KEYWORDS[:start]
     jobs = []
-    for keyword in KEYWORDS[:MAX_SEARCHES]:
+    for keyword in ordered[:MAX_SEARCHES]:
         status, body = _get(SEARCH_URL.format(kw=urllib.parse.quote(keyword)))
         if status in (429, 999):
             # Back off for the rest of the day rather than push harder.

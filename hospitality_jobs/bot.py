@@ -29,6 +29,8 @@ MAX_NEWS_PER_RUN = 4
 # which at most CHANNEL_BACKLOG_PER_DAY may be older roles, and backlog posts
 # are spaced at least CHANNEL_BACKLOG_GAP_MINUTES apart so they trickle through
 # the day instead of arriving in a burst. Newly found roles always go first.
+DM_DAILY_CAP = 9
+DM_GAP_MINUTES = 30
 CHANNEL_DAILY_CAP = 9
 CHANNEL_BACKLOG_PER_DAY = 5
 CHANNEL_BACKLOG_GAP_MINUTES = 90
@@ -328,6 +330,22 @@ def channel_budget(store):
     return today, max(0, CHANNEL_DAILY_CAP - count), max(0, CHANNEL_BACKLOG_PER_DAY - backlog), gap
 
 
+def dm_budget(store):
+    """Return (today, messages left today, minutes since the last subscriber DM)."""
+    today = datetime.now(ZoneInfo("Africa/Cairo")).strftime("%Y-%m-%d")
+    count = int(store.get_state("dm_count") or 0)
+    if store.get_state("dm_day") != today:
+        count = 0
+    gap = 10 ** 6
+    last = store.get_state("dm_last_at") or ""
+    if last:
+        try:
+            gap = (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds() / 60.0
+        except ValueError:
+            gap = 10 ** 6
+    return today, max(0, DM_DAILY_CAP - count), gap
+
+
 def post_channel(bot, store, config, kind, limit, renderer):
     """Publish one item to the channel, paced and capped for the day."""
     if not config.channel:
@@ -373,7 +391,15 @@ def post_channel(bot, store, config, kind, limit, renderer):
 
 
 def broadcast_feed(bot, store, config, kind, limit, renderer):
-    pending = store.pending(kind, limit=limit)
+    # Subscriber DMs are paced like the channel: one item per run, spaced, and
+    # capped for the day, so nobody gets six messages in a row.
+    today, room, gap = dm_budget(store)
+    if room <= 0:
+        log("%s: dm daily cap of %d reached" % (kind, DM_DAILY_CAP))
+        return 0
+    if gap < DM_GAP_MINUTES:
+        return 0
+    pending = store.pending(kind, limit=min(limit, 1))
     if not pending:
         log("%s: nothing new" % kind)
         return 0
@@ -409,6 +435,9 @@ def broadcast_feed(bot, store, config, kind, limit, renderer):
                 else:
                     log("%s: send to %s failed: %s" % (kind, chat_id, exc))
     store.mark_broadcast(uids)
+    store.set_state("dm_day", today)
+    store.set_state("dm_count", DM_DAILY_CAP - room + len(pending))
+    store.set_state("dm_last_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
     log("%s: %d items to %d subscribers" % (kind, len(pending), delivered))
     return len(pending)
 
