@@ -33,16 +33,10 @@
   "updated_at": "2026-12-28T10:45:54.396Z"
  },
  {
-  "chat_id": "8772185533",
-  "lang": null,
   "jobs_on": true,
   "news_on": true,
-  "tips_on": true,
-  "market_on": true,
   "active": true,
-  "username": "egypthospitality",
-  "first_name": "Egypt",
-  "subscribed_at": "2026-12-28T10:46:04.936Z",
-  "welcomed": false
+  "chat_id": "8772185533",
+  "updated_at": "2026-12-28T10:46:07.300Z"
  }
 ]
