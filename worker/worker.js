@@ -5,6 +5,34 @@
 
 const API = (env, m) => `https://api.telegram.org/bot${env.BOT_TOKEN}/${m}`;
 
+// The free KV plan allows a thousand writes a day and offers no way to read the
+// count, so: count what this isolate does, learn from the first refusal, and keep
+// subscriber records flowing when everything else is cut off.
+const KV_WARN = 700;
+const KV_STOP = 900;
+let kvWrites = 0;
+let kvBlocked = false;
+
+async function kvPut(env, key, value, opts = {}) {
+  const essential = Boolean(opts.essential);
+  if (!essential && (kvBlocked || kvWrites >= KV_STOP)) return false;
+  try {
+    await env.SUBS.put(key, value, opts.put);
+    kvWrites += 1;
+    if (kvWrites === KV_WARN) {
+      await tg(env, "sendMessage", {
+        chat_id: ADMIN_CHAT_ID,
+        text: "\u26A0\uFE0F KV writes this run: " + kvWrites + ". From 900 only new subscribers are written.",
+      });
+    }
+    return true;
+  } catch (e) {
+    kvBlocked = true;
+    if (!essential) return false;
+    throw e;
+  }
+}
+
 async function logEvent(env, kind, data) {
   try {
     const at = new Date().toISOString();
@@ -202,7 +230,13 @@ async function getSub(env, chatId) {
 async function putSub(env, chatId, sub) {
   sub.chat_id = String(chatId);
   sub.updated_at = new Date().toISOString();
-  await env.SUBS.put(key(chatId), JSON.stringify(sub));
+  try {
+    await kvPut(env, key(chatId), JSON.stringify(sub), { essential: true });
+  } catch (e) {
+    // A refused write must never cost the person their reply: park the record
+    // in the repo and let the crawler replay it once KV accepts writes again.
+    await parkSub(env, sub);
+  }
   return sub;
 }
 
@@ -214,6 +248,50 @@ async function countSubs(env) {
 
 const ADMIN_CHAT_ID = "464712728";
 const WORKER_ORIGIN = "https://egypt-hospitality-bot.ahmd-elbhnsy.workers.dev";
+const PARKED_PATH = "data/pending_subs.json";
+
+// A subscriber whose record could not be written is parked in the repo through
+// the GitHub API. That file is committed with the code, so it survives the
+// Worker, and the crawler replays it into KV once the budget resets.
+async function githubFile(env, method, body) {
+  return fetch("https://api.github.com/repos/" + REPO + "/contents/" + PARKED_PATH, {
+    method,
+    headers: {
+      authorization: "Bearer " + env.GH_TOKEN,
+      accept: "application/vnd.github+json",
+      "user-agent": "egypt-hospitality-bot",
+      "content-type": "application/json",
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+}
+
+async function parkSub(env, sub) {
+  try {
+    let list = [];
+    let sha = null;
+    const cur = await githubFile(env, "GET");
+    if (cur.ok) {
+      const data = await cur.json();
+      sha = data.sha;
+      try {
+        list = JSON.parse(decodeURIComponent(escape(atob((data.content || "").replace(/\n/g, ""))))) || [];
+      } catch (e) { list = []; }
+    }
+    list = list.filter((r) => String(r.chat_id) !== String(sub.chat_id));
+    list.push(sub);
+    const put = await githubFile(env, "PUT", {
+      message: "parked subscriber " + sub.chat_id,
+      content: btoa(unescape(encodeURIComponent(JSON.stringify(list, null, 1)))),
+      sha: sha || undefined,
+    });
+    console.warn("parked subscriber", sub.chat_id, put.status);
+    return put.ok;
+  } catch (e) {
+    console.warn("parking failed:", e && e.message);
+    return false;
+  }
+}
 
 // Every message carries the design. Banners are rendered once on the Python
 // side and stored in KV, so the Worker sends them by URL and keeps the text as
@@ -667,8 +745,8 @@ async function handleUpdate(env, update, ctx) {
     if (data.startsWith("fbt:")) {
       const type = data.slice(4);
       if (!FB_TYPES[type]) return;
-      await env.SUBS.put(fbKey(chatId), JSON.stringify({ type, at: new Date().toISOString() }),
-        { expirationTtl: 60 * 60 * 24 });
+      await kvPut(env, fbKey(chatId), JSON.stringify({ type, at: new Date().toISOString() }),
+        { put: { expirationTtl: 60 * 60 * 24 } });
       await sendCard(env, chatId, "banner-feedback", FB.ask.ar + "\n\n" + FB.ask.en, contactKeyboard());
       return;
     }
@@ -879,7 +957,7 @@ async function handleUpdate(env, update, ctx) {
     const phone = (msg.contact.phone_number || "").trim();
     if (st0 && phone) {
       st0.phone = phone;
-      await env.SUBS.put(fbKey(msg.chat.id), JSON.stringify(st0), { expirationTtl: 60 * 60 * 24 });
+      await kvPut(env, fbKey(msg.chat.id), JSON.stringify(st0), { put: { expirationTtl: 60 * 60 * 24 } });
       await sendCard(env, msg.chat.id, "banner-feedback", FB.contactOk.ar + "\n\n" + FB.contactOk.en, { remove_keyboard: true });
     }
     return;
@@ -930,16 +1008,26 @@ async function handleUpdate(env, update, ctx) {
     }
     if (!writable) {
       const parked = await parkSub(env, {
-        chat_id: String(chatId), lang: null, jobs_on: true, news_on: true,
+        chat_id: String(chatId), lang: sub.lang || null, jobs_on: true, news_on: true,
         tips_on: true, market_on: true, active: true,
         username: msg.chat.username || "", first_name: msg.chat.first_name || "",
         subscribed_at: new Date().toISOString(), welcomed: false,
       });
-      await sendCard(env, chatId, "banner-welcome",
-        parked
-          ? "\u2705 سجلناك. الرسايل هتبدأ توصلك خلال دقايق قليلة.\n\nYou are in. Messages will start arriving within a few minutes."
-          : "\u26A0\uFE0F مش قادر أسجل اشتراكك دلوقتي، جرّب تاني بعد شوية.\n\nI cannot save your subscription right now - please try again shortly.",
-        null);
+      // Nothing can be written, but the welcome itself only needs reads: send
+      // the banner and the whole pack now, so the person sees real roles at once.
+      const pack = await welcomePack(env, { ...sub, lang: sub.lang || "both" });
+      const sendPiece = async (piece) => {
+        if (piece.key) return sendCard(env, chatId, piece.key, piece.text, null);
+        return tg(env, "sendMessage", { chat_id: chatId, text: piece.text, parse_mode: "HTML" });
+      };
+      await sendPiece(pack[0]);
+      for (const piece of pack.slice(1)) {
+        await sendPiece(piece);
+      }
+      await sendCard(env, chatId, "banner-info",
+        (parked
+          ? "\u2705 أنت معانا. أول وظيفة جديدة هتوصلك هنا.\n\nYou are in - the next new role lands here."
+          : "\u2705 أنت معانا. أول وظيفة جديدة هتوصلك هنا.\n\nYou are in - the next new role lands here."), null);
       return;
     }
     if (!sub.subscribed_at) sub.subscribed_at = new Date().toISOString();
