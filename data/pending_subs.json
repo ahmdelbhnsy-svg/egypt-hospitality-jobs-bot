@@ -2,13 +2,6 @@
  {
   "jobs_on": true,
   "news_on": true,
-  "active": true,
-  "chat_id": "8772032724",
-  "updated_at": "2026-12-28T10:45:54.396Z"
- },
- {
-  "jobs_on": true,
-  "news_on": true,
   "subscribed_at": "2026-12-28T10:56:20.112Z",
   "active": true,
   "username": "Ahmd_Albhnsy",
@@ -34,5 +27,15 @@
   "tips_on": false,
   "market_on": false,
   "updated_at": "2026-12-28T10:59:09.375Z"
+ },
+ {
+  "jobs_on": true,
+  "news_on": true,
+  "subscribed_at": "2026-12-28T10:59:58.751Z",
+  "active": true,
+  "username": "Recruitment_Rixos_Egypt",
+  "first_name": "Recruitment",
+  "chat_id": "8772032724",
+  "updated_at": "2026-12-28T10:59:58.751Z"
  }
 ]
