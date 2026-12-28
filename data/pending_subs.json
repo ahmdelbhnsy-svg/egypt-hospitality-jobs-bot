@@ -11,5 +11,18 @@
   "first_name": "Fix",
   "subscribed_at": "2026-12-28T10:42:44.831Z",
   "welcomed": false
+ },
+ {
+  "chat_id": "464712728",
+  "lang": "both",
+  "jobs_on": true,
+  "news_on": true,
+  "tips_on": true,
+  "market_on": true,
+  "active": true,
+  "username": "Ahmd_Albhnsy",
+  "first_name": "Ahmed",
+  "subscribed_at": "2026-12-28T10:43:26.962Z",
+  "welcomed": false
  }
 ]
