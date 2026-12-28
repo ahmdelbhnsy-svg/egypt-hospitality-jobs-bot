@@ -13,19 +13,6 @@
   "welcomed": false
  },
  {
-  "chat_id": "464712728",
-  "lang": "both",
-  "jobs_on": true,
-  "news_on": true,
-  "tips_on": true,
-  "market_on": true,
-  "active": true,
-  "username": "",
-  "first_name": "Ahmed",
-  "subscribed_at": "2026-12-28T10:44:58.865Z",
-  "welcomed": false
- },
- {
   "chat_id": "8772032724",
   "lang": null,
   "jobs_on": true,
@@ -36,6 +23,19 @@
   "username": "Recruitment_Rixos_Egypt",
   "first_name": "Recruitment",
   "subscribed_at": "2026-12-28T10:44:59.673Z",
+  "welcomed": false
+ },
+ {
+  "chat_id": "464712728",
+  "lang": "both",
+  "jobs_on": true,
+  "news_on": true,
+  "tips_on": true,
+  "market_on": true,
+  "active": true,
+  "username": "",
+  "first_name": "Ahmed",
+  "subscribed_at": "2026-12-28T10:45:37.789Z",
   "welcomed": false
  }
 ]
