@@ -688,24 +688,44 @@ def broadcast_feed(bot, store, config, kind, limit, renderer):
     delivered = 0
     contact = store.get_state("contact_block") != "off"
     markup = render.contact_keyboard() if contact else None
-    # The channel already uploaded each card; DMs send the same photo by file
-    # id, so a card costs one upload however many subscribers there are.
+    # DMs send the card too. If the channel already uploaded it, the file id is
+    # reused; if not (the channel cap was full, say), the first DM uploads it and
+    # every other subscriber reuses that upload.
     photos = []
-    if store.get_state("cards") == "on" and kind in CARD_KINDS:
+    cards_on = store.get_state("cards") == "on" and kind in CARD_KINDS
+    if cards_on:
         photos = [card_file_id(store, item["uid"]) for item in pending]
     for lang, chat_ids in by_lang.items():
         texts = [renderer(item, lang, contact=contact) for item in pending]
         for chat_id in chat_ids:
             try:
-                for text, file_id in zip(texts, photos or [None] * len(texts)):
-                    if file_id and len(text) <= CARD_CAPTION_LIMIT:
+                for index, (text, file_id) in enumerate(zip(texts, photos or [None] * len(texts))):
+                    fits = cards_on and len(text) <= CARD_CAPTION_LIMIT
+                    if fits and not file_id:
+                        # No channel upload to borrow: make one now, then reuse it.
+                        try:
+                            with tempfile.TemporaryDirectory() as tmp:
+                                image = render_card(pending[index], tmp, kind)
+                                uploaded = bot.send_photo(chat_id, image, caption=text,
+                                                          reply_markup=markup)
+                            remember_card(store, pending[index]["uid"], uploaded)
+                            photos[index] = card_file_id(store, pending[index]["uid"])
+                            log("%s: card uploaded for dm (%s)" % (
+                                kind, (pending[index].get("title") or "")[:40]))
+                            sent_dm = uploaded
+                            fits = False  # already sent, do not send again below
+                        except Exception as exc:
+                            log("card dm render failed, text instead: %s" % exc)
+                            sent_dm = None
+                    elif fits:
                         try:
                             sent_dm = bot.send_photo_id(chat_id, file_id, caption=text,
                                                         reply_markup=markup)
                         except TelegramError as exc:
                             log("card dm failed, text instead: %s" % exc)
                             sent_dm = bot.send(chat_id, text, reply_markup=markup)
-                    else:
+                        fits = False
+                    if not fits and sent_dm is None:
                         sent_dm = bot.send(chat_id, text, reply_markup=markup)
                     if (sent_dm or {}).get("message_id"):
                         store.set_state("last_dm_chat", str(chat_id))
