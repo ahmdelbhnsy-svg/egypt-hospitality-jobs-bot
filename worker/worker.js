@@ -70,6 +70,15 @@ async function tg(env, method, payload) {
   });
   const json = await res.json().catch(() => ({}));
   if (CALLS) CALLS.push({ m: method, ms: Date.now() - started, ok: Boolean(json && json.ok) });
+  // Remember what we sent and where: a message we can name is a message we can
+  // take back inside Telegram's forty-eight hour window. Best effort, and never
+  // in front of the reply.
+  if (json && json.ok && json.result && json.result.message_id &&
+      (method === "sendMessage" || method === "sendPhoto")) {
+    const work = kvPut(env, "sent:" + payload.chat_id + ":" + json.result.message_id,
+      new Date().toISOString(), { put: { expirationTtl: 172800 } });
+    if (REQ_CTX) REQ_CTX.waitUntil(work); else work.catch(() => 0);
+  }
   if (method === "sendMessage") {
     await logEvent(env, "out", { chat: String(payload.chat_id), text: String(payload.text || "").slice(0, 900) });
   }
@@ -1443,6 +1452,40 @@ export default {
       const pacing = await pacingFor(env, out.map((r) => r.chat_id));
       for (const row of out) if (pacing[String(row.chat_id)]) row.next_at = pacing[String(row.chat_id)];
       return Response.json({ count: out.length, subscribers: out });
+    }
+
+    // Deleting by explicit id only: a guessed id can take a person's own message
+    // with it, so nothing here ever guesses.
+    if (url.pathname === "/admin/del") {
+      if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
+        return new Response("forbidden", { status: 403 });
+      }
+      const chat = url.searchParams.get("chat");
+      const ids = String(url.searchParams.get("ids") || "").split(",").map((x) => x.trim()).filter(Boolean);
+      if (!chat || !ids.length) {
+        return Response.json({ ok: false, reason: "chat and ids are both required" }, { status: 400 });
+      }
+      const deleted = [];
+      for (const id of ids) {
+        const res = await tg(env, "deleteMessage", { chat_id: chat, message_id: Number(id) });
+        deleted.push({ id, ok: Boolean(res && res.ok), description: (res && res.description) || "" });
+      }
+      return Response.json({ chat, deleted });
+    }
+
+    if (url.pathname === "/admin/sent") {
+      if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
+        return new Response("forbidden", { status: 403 });
+      }
+      const chat = url.searchParams.get("chat") || "";
+      const out = [];
+      let cursor;
+      do {
+        const page = await env.SUBS.list({ prefix: "sent:" + chat + ":", cursor, limit: 1000 });
+        for (const k of page.keys) out.push(k.name.slice(("sent:" + chat + ":").length));
+        cursor = page.list_complete ? null : page.cursor;
+      } while (cursor);
+      return Response.json({ chat, ids: out });
     }
 
     if (url.pathname === "/admin/timing") {
