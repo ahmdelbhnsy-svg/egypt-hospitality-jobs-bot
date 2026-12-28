@@ -213,10 +213,17 @@ overflowing it. Cards are
 for the first post of the day and for department-head roles only, not for
 routine entry-level posts.
 
-The posting path is wired (`post_channel` in `bot.py`), but behind the state
-switch `cards`, which is **off by default**. Turn it on by setting
-`"cards": "on"` in `data/state.json` and pushing (the same place `"tips": "on"`
-lives); the next run reads it and the workflow commits the file back.
+The posting path is wired (`post_channel` in `bot.py`), behind the state switch
+`cards` (`"cards": "on"` in `data/state.json`, the same place `"tips": "on"`
+lives). It was turned on for the owner on 28 December after he signed the design
+off and the first card post went live (message 362).
+
+`make_card.py` takes the type colours and labels as arguments, so every message
+type can share the layout and differ only in its band: `--band` (hex),
+`--eyebrow` and `--city-line`. The palette in use: jobs `#8C1D18` (carnelian),
+news `#1B2F4E` (sapphire), tips `#14402F` (emerald), market `#3B1C36`
+(aubergine). The runner's Chrome is checked by a step in `bot.yml`, so a missing
+renderer shows up in the log instead of silently degrading every card to text.
 
 When it is on, the first job post of the day and any department-head role
 (`DEPT_HEAD_RE`) go out as a `sendPhoto` with the post text as the caption and
