@@ -90,6 +90,10 @@ DEPT_HEAD_RE = re.compile(
 BRAND_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "brand")
 MAX_ITEM_AGE_DAYS = 7
+# Egyptian tourism press publishes in bursts: a tourism-tag story can be ten days
+# old and still be the newest thing about the sector. News keeps a wider window
+# than a job ad, and the date is printed on every post either way.
+NEWS_MAX_AGE_DAYS = 14
 # Hotel groups leave a role open for weeks, so a brand's own site gets a longer
 # window than news feeds and aggregators.
 BRAND_MAX_AGE_DAYS = 30
@@ -172,6 +176,33 @@ def sync_worker_subscribers(bot, store, config):
         for chat_id in list(local.keys()):
             if chat_id not in live:
                 store.deactivate(chat_id)
+    # The merged list is the one place a human can read who is subscribed: KV
+    # first, the parked queue after, one row per person, newest first.
+    try:
+        rows = []
+        for chat_id, entry in live.items():
+            rows.append({
+                "chat_id": str(chat_id),
+                "name": (entry.get("first_name") or "").strip(),
+                "username": entry.get("username") or "",
+                "lang": entry.get("lang") or "both",
+                "jobs": entry.get("jobs_on", True) is not False,
+                "news": entry.get("news_on", True) is not False,
+                "tips": entry.get("tips_on", True) is not False,
+                "market": entry.get("market_on", True) is not False,
+                "joined": entry.get("subscribed_at") or "",
+                "status": "active" if entry.get("active", True) is not False else "stopped",
+                "source": "parked" if entry.get("parked") else "kv",
+            })
+        rows.sort(key=lambda r: r.get("joined") or "", reverse=True)
+        with open(os.path.join(getattr(store, "path", "data"), "subscriber_list.json"), "w",
+                  encoding="utf-8") as handle:
+            json.dump({"updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                       "count": len(rows), "subscribers": rows}, handle,
+                      ensure_ascii=False, indent=1)
+    except (OSError, ValueError) as exc:
+        log("subscriber list write failed: %s" % exc)
+
     pacing = {}
     for entry in payload.get("subscribers") or []:
         if entry.get("next_at"):
@@ -596,7 +627,7 @@ def crawl_news(store):
         if item["fingerprint"] in known_fp:
             continue
         age = days_ago(item.get("posted_at"))
-        if age is not None and age > MAX_ITEM_AGE_DAYS:
+        if age is not None and age > NEWS_MAX_AGE_DAYS:
             continue
         known_fp.add(item["fingerprint"])
         item["uid"] = hashlib.sha1(

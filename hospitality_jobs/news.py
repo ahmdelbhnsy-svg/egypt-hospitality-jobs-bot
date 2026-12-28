@@ -18,6 +18,9 @@ FEEDS = [
     # Egypt Independent's tourism tag stopped updating in 2023, so Daily News
     # Egypt takes its place; the two Arabic dailies answer on their bare host
     # now, and the www. address only redirects.
+    # The tourism tag is Egypt-only and almost all of it is hospitality: the
+    # single best feed here, and what keeps the afternoon news slot fed.
+    ("dailynewsegypt-tourism", "https://www.dailynewsegypt.com/tag/tourism/feed/", "en", False),
     ("dailynewsegypt", "https://www.dailynewsegypt.com/feed/", "en", False),
     ("alborsa", "https://alborsaanews.com/feed", "ar", False),
     ("amwalalghad", "https://amwalalghad.com/feed/", "ar", False),
@@ -25,6 +28,7 @@ FEEDS = [
     ("skift", "https://skift.com/feed/", "en", True),
     ("traveldailynews", "https://www.traveldailynews.com/feed/", "en", True),
     ("hospitalitynet", "https://www.hospitalitynet.org/rss/news.xml", "en", True),
+    ("travelandtourworld", "https://www.travelandtourworld.com/feed/", "en", True),
 ]
 
 SOURCE_LABELS = {
@@ -35,6 +39,8 @@ SOURCE_LABELS = {
     "amwalalghad": "أموال الغد",
     "skift": "Skift",
     "traveldailynews": "Travel Daily News",
+    "dailynewsegypt-tourism": "Daily News Egypt \u00b7 Tourism",
+    "travelandtourworld": "Travel And Tour World",
 }
 
 HOSPITALITY_WORDS = [
