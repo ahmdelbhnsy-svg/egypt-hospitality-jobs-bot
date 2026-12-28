@@ -140,10 +140,13 @@ def parse_feed(source, url, lang, needs_egypt):
 
 
 def collect():
+    # One feed failing must never take the others with it. Skift throws a plain
+    # HTTP error rather than FetchError, and catching only FetchError meant a bad
+    # day at one publisher emptied the news queue for every publisher.
     found = []
     for source, url, lang, needs_egypt in FEEDS:
         try:
             found.extend(parse_feed(source, url, lang, needs_egypt))
-        except FetchError as exc:
+        except Exception as exc:  # noqa: BLE001
             print("news feed %s failed: %s" % (source, exc))
     return found
