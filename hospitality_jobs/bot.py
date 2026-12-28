@@ -134,6 +134,23 @@ def sync_worker_subscribers(bot, store, config):
         log("subscriber sync failed: %s" % exc)
         return
     live = {}
+    # People the Worker had to park because KV refused the write are not in the
+    # list above, but they are real subscribers: keep them live here so they get
+    # DMs from this run instead of waiting for the KV budget to reset.
+    parked_path = os.path.join(getattr(store, "path", "data"), "pending_subs.json")
+    if os.path.exists(parked_path):
+        try:
+            with open(parked_path, encoding="utf-8") as handle:
+                for row in json.load(handle) or []:
+                    chat_id = str(row.get("chat_id") or "")
+                    if chat_id:
+                        live[chat_id] = {"chat_id": chat_id, "lang": row.get("lang"),
+                                         "jobs_on": row.get("jobs_on", True),
+                                         "news_on": row.get("news_on", True),
+                                         "tips_on": row.get("tips_on", True),
+                                         "market_on": row.get("market_on", True)}
+        except (OSError, ValueError):
+            pass
     for entry in payload.get("subscribers") or []:
         chat_id = str(entry.get("chat_id") or "")
         if not chat_id:
