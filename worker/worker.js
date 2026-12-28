@@ -450,7 +450,7 @@ async function allSubs(env) {
   const neon = await neonAllSubs(env).catch(() => null);
   const kv = await listSubs(env);
   const seen = new Set((neon || []).map((r) => String(r.chat_id)));
-  const out = (neon || []).slice();
+  const out = (neon || []).map((r) => ({ ...r, neon: true }));
   for (const row of kv) {
     const id = String(row.chat_id);
     if (seen.has(id)) continue;
@@ -1856,7 +1856,7 @@ export default {
         .map((r) => ({ chat_id: String(r.chat_id), lang: r.lang || "both",
           jobs_on: r.jobs_on !== false, news_on: r.news_on !== false,
           tips_on: r.tips_on !== false, market_on: r.market_on !== false,
-          parked: Boolean(r.parked), first_name: r.first_name || "",
+          parked: Boolean(r.parked), neon: Boolean(r.neon), first_name: r.first_name || "",
           username: r.username || "", subscribed_at: r.subscribed_at || "" }));
       const pacing = await pacingFor(env, out.map((r) => r.chat_id));
       for (const row of out) if (pacing[String(row.chat_id)]) row.next_at = pacing[String(row.chat_id)];
