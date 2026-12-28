@@ -183,7 +183,8 @@ and stored in KV.
 ## The card template
 
 `brand/make_card.py` renders a 1080x1350 job card with the real logo, brand
-fonts and the eight-entry contact row:
+fonts and the contact row (a cluster of the four icons that share a handle, then
+the handle once, then X, WhatsApp, Telegram and the email):
 
 ```bash
 python3 brand/make_card.py --role "Executive Sales" --hotel "Marriott Mena House Cairo" \
@@ -191,7 +192,12 @@ python3 brand/make_card.py --role "Executive Sales" --hotel "Marriott Mena House
 ```
 
 Needs headless Google Chrome. The logo is cut from the brand plate (transparent
-PNG, `brand/logo-base.png`); the icons are Tabler outline glyphs (MIT). Cards are
+PNG, `brand/logo-base.png`); the icons are Tabler outline glyphs (MIT), drawn at
+25px in the band. Type: Cormorant Garamond for the role and hotel lines, Poppins
+for the labels and the contact handles, Amiri for the Arabic. The display size
+steps down with the length of the role or hotel name (`tier()` in
+`make_card.py`) so a long title stays inside the glass panel instead of
+overflowing it. Cards are
 for the first post of the day and for department-head roles only, not for
 routine entry-level posts. The card is **not wired into the posting path yet**:
 it needs a `sendPhoto` branch in `post_channel` when the owner signs it off.

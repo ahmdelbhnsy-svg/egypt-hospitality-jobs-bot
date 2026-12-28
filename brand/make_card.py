@@ -19,12 +19,25 @@ def build(args):
         if name.endswith(".ttf"):
             html = html.replace('url("%s")' % name, 'url("file://%s/%s")' % (HERE, name))
     html = html.replace('src="logo-base.png"', 'src="file://%s/logo-base.png"' % HERE)
+    # Long titles would overflow the glass panel, so the display sizes step
+    # down with length instead of wrapping past the frame.
+    def tier(text, table, default):
+        n = len(text or "")
+        for limit, size in table:
+            if n <= limit:
+                return size
+        return default
+
+    role_size = tier(args.role, ((16, 124), (24, 106), (34, 92)), 78)
+    hotel_size = tier(args.hotel, ((26, 68), (34, 60)), 52)
     fields = {
         "CITY_EN": args.city,
         "AR_EYEBROW": args.ar_eyebrow or "وظيفة جديدة في الضيافة",
         "AR_LINE": args.ar_line or ("مطلوب للعمل في " + args.city_ar),
         "ROLE_EN": args.role,
+        "ROLE_SIZE": role_size,
         "HOTEL": args.hotel,
+        "HOTEL_SIZE": hotel_size,
         "CITY_LINE": "%s · %s" % (args.city, args.country),
         "META_TYPE": args.employment_type,
         "POSTED": args.posted,
