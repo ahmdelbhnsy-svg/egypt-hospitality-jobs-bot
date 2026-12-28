@@ -72,5 +72,14 @@
   "market_on": false,
   "updated_at": "2026-12-28T12:14:19.195Z",
   "parked": true
+ },
+ {
+  "jobs_on": true,
+  "news_on": true,
+  "subscribed_at": "2026-12-28T12:21:25.516Z",
+  "active": true,
+  "first_name": "Amr",
+  "chat_id": "1269135414",
+  "updated_at": "2026-12-28T12:21:25.516Z"
  }
 ]
