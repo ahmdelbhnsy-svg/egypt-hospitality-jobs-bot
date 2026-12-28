@@ -19,21 +19,21 @@
   "updated_at": "2026-12-28T11:00:19.510Z"
  },
  {
-  "jobs_on": true,
-  "news_on": true,
-  "subscribed_at": "2026-12-28T11:07:20.465Z",
-  "active": true,
-  "username": "Ahmd_Albhnsy",
-  "first_name": "Ahmed",
-  "chat_id": "464712728",
-  "updated_at": "2026-12-28T11:07:20.465Z"
- },
- {
   "chat_id": "1202909120",
   "jobs_on": false,
   "news_on": true,
   "lang": null,
   "active": true,
   "updated_at": "2026-12-28T11:11:42.906Z"
+ },
+ {
+  "jobs_on": true,
+  "news_on": true,
+  "subscribed_at": "2026-12-28T11:17:48.668Z",
+  "active": true,
+  "username": "Ahmd_Albhnsy",
+  "first_name": "Ahmed",
+  "chat_id": "464712728",
+  "updated_at": "2026-12-28T11:17:48.668Z"
  }
 ]
