@@ -6,7 +6,7 @@
  "channel_day": "2026-12-28",
  "channel_count": 9,
  "channel_backlog_count": 5,
- "channel_last_at": "2026-12-28T09:05:29+00:00",
+ "channel_last_at": "2026-12-28T09:47:45+00:00",
  "linkedin_last_at": "2026-12-28T07:09:14+00:00",
  "linkedin_blocked_on": "2026-12-28",
  "dm_day": "2026-12-28",
@@ -18,7 +18,9 @@
  "last_dm_chat": "954962395",
  "last_dm_msg": "233",
  "last_dm_kind": "jobs",
- "last_channel_msg": "361",
- "last_channel_uid": "db8864c93b253065e6d7",
- "channel_recent": "[{\"msg\": 361, \"uid\": \"db8864c93b253065e6d7\", \"kind\": \"jobs\", \"title\": \"Mgr-Occupational Safety & Health\", \"employer\": \"Marriott Mena House Cairo\", \"city\": \"Cairo\", \"at\": \"2026-12-28T09:05:29+00:00\"}]"
+ "last_channel_msg": "362",
+ "last_channel_uid": "5b5dcd228eafaf59c357",
+ "channel_recent": "[{\"msg\": 361, \"uid\": \"db8864c93b253065e6d7\", \"kind\": \"jobs\", \"title\": \"Mgr-Occupational Safety & Health\", \"employer\": \"Marriott Mena House Cairo\", \"city\": \"Cairo\", \"at\": \"2026-12-28T09:05:29+00:00\"}, {\"msg\": 362, \"uid\": \"5b5dcd228eafaf59c357\", \"kind\": \"jobs\", \"title\": \"Dir-Food & Beverage-C\", \"employer\": \"Marriott Mena House Cairo\", \"city\": \"Cairo\", \"at\": \"2026-12-28T09:47:45+00:00\"}]",
+ "cards": "on",
+ "card_day": "2026-12-28"
 }
