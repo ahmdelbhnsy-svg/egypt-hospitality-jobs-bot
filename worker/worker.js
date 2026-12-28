@@ -61,7 +61,10 @@ const topicKeyboard = (lang, sub) => {
         { text: feedLabel(lang, "tips", on("tips")), callback_data: "t:tips" },
         { text: feedLabel(lang, "market", on("market")), callback_data: "t:market" },
       ],
-      [{ text: "\u2705 " + done, callback_data: "fdone" }],
+      [
+        { text: allLabel(lang, allOn(s)), callback_data: "tall" },
+        { text: done, callback_data: "fdone" },
+      ],
     ],
   };
 };
@@ -74,18 +77,28 @@ const langKeyboard = () => ({
   ]],
 });
 
+// Short labels: Telegram cuts a two-column button at about twenty characters,
+// so the mark goes first and the label stays short enough to read whole on a
+// phone in both languages.
 const KIND_LABELS = {
   jobs: { ar: "وظائف", en: "Jobs" },
   news: { ar: "أخبار", en: "News" },
-  tips: { ar: "نصايح مهنية", en: "Career tips" },
-  market: { ar: "سوق وافتتاحات", en: "Market and openings" },
+  tips: { ar: "نصايح", en: "Tips" },
+  market: { ar: "سوق", en: "Market" },
 };
 function feedLabel(lang, kind, on) {
-  const mark = on ? " \u2705" : " \u274C";
+  const mark = on ? "\u2705 " : "\u274C ";
   const t = KIND_LABELS[kind] || KIND_LABELS.jobs;
-  if (lang === "en") return t.en + mark;
-  if (lang === "ar") return t.ar + mark;
-  return t.ar + " / " + t.en + mark;
+  if (lang === "en") return mark + t.en;
+  if (lang === "ar") return mark + t.ar;
+  return mark + t.ar + " / " + t.en;
+}
+const allOn = (sub) => ["jobs", "news", "tips", "market"].every((k) => sub[k + "_on"] !== false);
+function allLabel(lang, on) {
+  const mark = on ? "\u2705 " : "\u274C ";
+  if (lang === "en") return mark + "All";
+  if (lang === "ar") return mark + "الكل";
+  return mark + "الكل / All";
 }
 
 function settingsKeyboard(sub) {
@@ -103,6 +116,7 @@ function settingsKeyboard(sub) {
         { text: feedLabel(lang, "tips", on("tips")), callback_data: "t:tips" },
         { text: feedLabel(lang, "market", on("market")), callback_data: "t:market" },
       ],
+      [{ text: allLabel(lang, allOn(sub)), callback_data: "tall" }],
     ],
   };
 }
@@ -797,6 +811,20 @@ async function handleUpdate(env, update, ctx) {
           message_id: q.message.message_id,
           reply_markup: board,
         });
+      }
+    } else if (data === "tall") {
+      const turnOn = !allOn(sub);
+      for (const k of ["jobs", "news", "tips", "market"]) sub[k + "_on"] = turnOn;
+      await putSub(env, chatId, sub);
+      const firstRun2 = !sub.welcomed;
+      const board2 = firstRun2 ? topicKeyboard(sub.lang || "both", sub) : settingsKeyboard(sub);
+      const stateText2 = (firstRun2 ? pick(TEXT.step2, sub.lang || "both") : pick(TEXT.settings, sub.lang || "both"))
+        + "\n\n" + feedState(sub, sub.lang || "both");
+      const redrawn2 = q.message && q.message.message_id
+        ? await tg(env, "editMessageText", { chat_id: chatId, message_id: q.message.message_id, text: stateText2, parse_mode: "HTML", reply_markup: board2 })
+        : null;
+      if (!redrawn2 || !redrawn2.ok) {
+        await tg(env, "editMessageReplyMarkup", { chat_id: chatId, message_id: q.message.message_id, reply_markup: board2 });
       }
     } else if (data === "fdone") {
       // Done on step two: keep the four toggles as they are and send the pack.
