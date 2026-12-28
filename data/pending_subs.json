@@ -25,5 +25,18 @@
   "active": true,
   "chat_id": "8772185533",
   "updated_at": "2026-12-28T10:46:07.300Z"
+ },
+ {
+  "chat_id": "999999995",
+  "lang": null,
+  "jobs_on": true,
+  "news_on": true,
+  "tips_on": true,
+  "market_on": true,
+  "active": true,
+  "username": "",
+  "first_name": "Flow",
+  "subscribed_at": "2026-12-28T10:47:19.203Z",
+  "welcomed": false
  }
 ]
