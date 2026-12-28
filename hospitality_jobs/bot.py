@@ -1205,8 +1205,7 @@ def run_plan(bot, store, config):
             except (OSError, ValueError):
                 bank = []
             if not bank:
-                log("plan: no content bank")
-                entry["done"] = True
+                log("plan: no content bank - slot kept open")
                 continue
             index = int(store.get_state("tip_index") or 0) % len(bank)
             item = bank[index]
@@ -1220,8 +1219,17 @@ def run_plan(bot, store, config):
                        and i.get("uid") not in used]
             pending.sort(key=lambda i: i.get("posted_at") or "", reverse=True)
             if not pending:
-                log("plan: nothing pending for %s" % kind)
-                entry["done"] = True
+                # Nothing new to post: leave the slot open so the first fresh
+                # item lands in it, and say so once instead of marking a post
+                # that never happened as done.
+                log("plan: nothing pending for %s at %s - slot kept open" % (kind, entry.get("at")))
+                if not entry.get("warned") and bot and config.owner:
+                    entry["warned"] = True
+                    try:
+                        bot.send(config.owner,
+                                  "\u26A0\uFE0F %s: مفيش محتوى جديد للسلة دي، فالسلة فضلت مفتوحة ومش هتتعلّم تم." % entry.get("at"))
+                    except Exception as exc:  # noqa: BLE001
+                        log("plan warning failed: %s" % exc)
                 continue
             item = pending[0]
             text = renderer(item, "both", contact=contact)
