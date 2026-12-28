@@ -471,14 +471,14 @@ async function welcomePack(env, sub) {
   if (jobsOn) {
     for (const n of [1, 2]) {
       const text = await env.SUBS.get("welcome:job:" + n + ":" + lang);
-      if (text) out.push(text);
+      if (text) out.push({ text, key: await env.SUBS.get("welcome:jobcard:" + n) });
     }
   }
   const close = await env.SUBS.get("welcome:close:" + lang);
-  if (close) out.push(close);
+  if (close) out.push({ text: close, key: null });
   if (newsOn) {
     const news = await env.SUBS.get("welcome:news:" + lang);
-    if (news) out.push(news);
+    if (news) out.push({ text: news, key: await env.SUBS.get("welcome:newscard") });
   }
   if (!out.length) {
     const empty = lang === "en"
@@ -486,7 +486,7 @@ async function welcomePack(env, sub) {
       : lang === "ar"
         ? "مفيش وظائف متاحة دلوقتي. أول ما نلاقي وظائف جديدة هتوصلك هنا."
         : "مفيش وظائف متاحة دلوقتي. أول ما نلاقي وظائف جديدة هتوصلك هنا.\n\nNothing is open right now - the first roles will arrive here the moment they are found.";
-    out.push(empty);
+    out.push({ text: empty, key: null });
   }
   return out;
 }
@@ -618,12 +618,7 @@ async function deliverFeedback(env, msg, st, lang) {
     fbEscape(text),
   ].join("\n");
   await tg(env, "sendMessage", { chat_id: ADMIN_CHAT_ID, text: body, parse_mode: "HTML" });
-  await tg(env, "sendMessage", {
-    chat_id: chatId,
-    text: FB.thanks.ar + "\n\n" + FB.thanks.en,
-    parse_mode: "HTML",
-    reply_markup: { remove_keyboard: true },
-  });
+  await sendCard(env, chatId, "banner-thanks", FB.thanks.ar + "\n\n" + FB.thanks.en, { remove_keyboard: true });
   await env.SUBS.delete(fbKey(chatId));
 }
 
@@ -654,12 +649,7 @@ async function handleUpdate(env, update, ctx) {
       if (!FB_TYPES[type]) return;
       await env.SUBS.put(fbKey(chatId), JSON.stringify({ type, at: new Date().toISOString() }),
         { expirationTtl: 60 * 60 * 24 });
-      await tg(env, "sendMessage", {
-        chat_id: chatId,
-        text: FB.ask.ar + "\n\n" + FB.ask.en,
-        parse_mode: "HTML",
-        reply_markup: contactKeyboard(),
-      });
+      await sendCard(env, chatId, "banner-feedback", FB.ask.ar + "\n\n" + FB.ask.en, contactKeyboard());
       return;
     }
     if (data.startsWith("c:")) {
@@ -758,13 +748,17 @@ async function handleUpdate(env, update, ctx) {
         sub.welcomed = true;
         await putSub(env, chatId, sub);
         const pack = await welcomePack(env, sub);
-        await tg(env, "sendMessage", { chat_id: chatId, text: pack[0], parse_mode: "HTML" });
+        const sendPiece = async (piece) => {
+          if (piece.key) return sendCard(env, chatId, piece.key, piece.text, null);
+          return tg(env, "sendMessage", { chat_id: chatId, text: piece.text, parse_mode: "HTML" });
+        };
+        await sendPiece(pack[0]);
         if (pack.length > 1) {
           const rest = pack.slice(1);
           const job = (async () => {
-            for (const text of rest) {
+            for (const piece of rest) {
               await new Promise((resolve) => setTimeout(resolve, 3000));
-              await tg(env, "sendMessage", { chat_id: chatId, text, parse_mode: "HTML" });
+              await sendPiece(piece);
             }
           })();
           if (ctx) ctx.waitUntil(job); else await job;
@@ -864,12 +858,7 @@ async function handleUpdate(env, update, ctx) {
     return;
   }
   if (cmd === "/feedback") {
-    await tg(env, "sendMessage", {
-      chat_id: chatId,
-      text: FB.pick.ar + "\n\n" + FB.pick.en,
-      parse_mode: "HTML",
-      reply_markup: fbPickKeyboard(),
-    });
+    await sendCard(env, chatId, "banner-feedback", FB.pick.ar + "\n\n" + FB.pick.en, fbPickKeyboard());
     return;
   }
   const ADMIN_ONLY = ["/subs", "/stats", "/queue", "/sources", "/find", "/pause", "/resume", "/post", "/fb"];
@@ -984,11 +973,11 @@ async function handleUpdate(env, update, ctx) {
         { text: on ? "📩 Contact block: ON" : "📩 Contact block: OFF", callback_data: "c:t" },
       ]);
     }
-    await tg(env, "sendMessage", { chat_id: chatId, text: pick(TEXT.settings, lang), parse_mode: "HTML", reply_markup: markup });
+    await sendCard(env, chatId, "banner-settings", pick(TEXT.settings, lang), markup);
     return;
   }
   if (cmd === "/links") {
-    await tg(env, "sendMessage", { chat_id: chatId, text: pick(TEXT.links, lang), parse_mode: "HTML", reply_markup: linksKeyboard() });
+    await sendCard(env, chatId, "banner-links", pick(TEXT.links, lang), linksKeyboard());
     return;
   }
   await tg(env, "sendMessage", { chat_id: chatId, text: pick(TEXT.help, lang), parse_mode: "HTML" });
@@ -1096,6 +1085,15 @@ export default {
       const buf = await request.arrayBuffer();
       await env.SUBS.put("asset:" + key, buf);
       return Response.json({ ok: true, key, bytes: buf.byteLength });
+    }
+    if (url.pathname === "/kv" && request.method === "POST") {
+      if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
+        return new Response("forbidden", { status: 403 });
+      }
+      const key = url.searchParams.get("key");
+      if (!key) return new Response("bad", { status: 400 });
+      await env.SUBS.put(key, await request.text());
+      return Response.json({ ok: true, key });
     }
     if (url.pathname === "/log") {
       if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {

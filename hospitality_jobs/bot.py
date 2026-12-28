@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -189,6 +190,61 @@ def publish_welcome_packs(store, config):
             log("welcome packs published (%d)" % response.status)
     except Exception as exc:  # never block a run on this
         log("welcome pack publish failed: %s" % exc)
+
+
+def publish_asset(config, key, path):
+    """Upload a rendered PNG to the Worker so it can send it by URL."""
+    with open(path, "rb") as handle:
+        body = handle.read()
+    request = urllib.request.Request(
+        config.worker_url.rstrip("/") + "/asset?key=" + urllib.parse.quote(key),
+        data=body, method="POST",
+        headers={"content-type": "image/png", "x-bot-secret": config.worker_secret,
+                 "User-Agent": "egypt-hospitality-bot/1.0"})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return response.status
+
+
+def put_kv(config, key, value):
+    request = urllib.request.Request(
+        config.worker_url.rstrip("/") + "/kv?key=" + urllib.parse.quote(key),
+        data=str(value).encode("utf-8"), method="POST",
+        headers={"content-type": "text/plain", "x-bot-secret": config.worker_secret,
+                 "User-Agent": "egypt-hospitality-bot/1.0"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return response.status
+
+
+def publish_welcome_cards(store, config):
+    """Cards for the two roles and the news item inside the welcome pack.
+
+    The pack is sent by the Worker, which cannot render, so the pictures are
+    rendered here, uploaded to KV and pointed at by position. Only re-rendered
+    when the pack's items change.
+    """
+    if not (config.worker_url and config.worker_secret):
+        return
+    jobs = newest_open(store, "jobs", 2)
+    news = newest_open(store, "news", 1)
+    stamp = "|".join([j.get("uid", "") for j in jobs] + [(news[0].get("uid", "") if news else "")])
+    if store.get_state("welcome_cards_stamp") == stamp:
+        return
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            for index, job in enumerate(jobs, start=1):
+                key = "jobcard-" + (job.get("uid") or str(index))
+                image = render_card(job, tmp, "jobs")
+                publish_asset(config, key, image)
+                put_kv(config, "welcome:jobcard:%d" % index, key)
+            if news:
+                key = "newscard-" + (news[0].get("uid") or "1")
+                image = render_card(news[0], tmp, "news")
+                publish_asset(config, key, image)
+                put_kv(config, "welcome:newscard", key)
+        store.set_state("welcome_cards_stamp", stamp)
+        log("welcome cards published (%d)" % (len(jobs) + (1 if news else 0)))
+    except Exception as exc:  # never block a run on this
+        log("welcome cards failed: %s" % exc)
 
 
 # ------------------------------------------------------------------ replies ---
@@ -1002,6 +1058,7 @@ def main():
     store.set_state("http_etags", json.dumps(http.etag_cache()))
     sync_admin_state(store, config)
     publish_welcome_packs(store, config)
+    publish_welcome_cards(store, config)
     broadcast(bot, store, config)
     try:
         run_plan(bot, store, config)
