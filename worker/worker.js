@@ -320,25 +320,41 @@ async function listSubs(env) {
   return out;
 }
 
+// The repo queue holds people whose KV write was refused. They are subscribers
+// in every sense, so one function is the only place a recipient list is built:
+// KV first, then the queue, deduped by chat id.
+async function parkedSubs(env) {
+  try {
+    const res = await githubFile(env, "GET");
+    if (!res.ok) return [];
+    const data = await res.json();
+    const list = JSON.parse(decodeURIComponent(escape(atob((data.content || "").replace(/\n/g, ""))))) || [];
+    return list.filter((r) => r && r.chat_id && r.active !== false);
+  } catch (e) { return []; }
+}
+
+async function allSubs(env) {
+  const kv = await listSubs(env);
+  const seen = new Set(kv.map((r) => String(r.chat_id)));
+  const out = kv.slice();
+  for (const row of await parkedSubs(env)) {
+    const id = String(row.chat_id);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push({ ...row, chat_id: id, parked: true, lang: row.lang || "both",
+      jobs_on: row.jobs_on !== false, news_on: row.news_on !== false,
+      tips_on: row.tips_on !== false, market_on: row.market_on !== false });
+  }
+  return out;
+}
+
 async function deleteSub(env, chatId) {
   try { await env.SUBS.delete(key(chatId)); } catch (e) { /* a missing record is already gone */ }
 }
 
 async function countSubs(env) {
-  // Counts people, not keys: a record with active:false is someone who stopped.
-  let total = 0;
-  let cursor;
-  do {
-    const page = await env.SUBS.list({ cursor, limit: 1000 });
-    for (const k of page.keys) {
-      if (!k.name.startsWith("sub:")) continue;
-      const raw = await env.SUBS.get(k.name);
-      if (!raw) continue;
-      try { if (JSON.parse(raw).active !== false) total += 1; } catch (e) { /* torn record */ }
-    }
-    cursor = page.list_complete ? null : page.cursor;
-  } while (cursor);
-  return total;
+  // Counts people, not keys: KV plus the parked queue, active only.
+  return (await allSubs(env)).filter((r) => r.active !== false).length;
 }
 
 
@@ -1561,37 +1577,13 @@ export default {
       if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
         return new Response("forbidden", { status: 403 });
       }
-      const out = [];
-      let cursor;
-      do {
-        const page = await env.SUBS.list({ cursor, limit: 1000 });
-        for (const k of page.keys) {
-          if (!k.name.startsWith("sub:")) continue;
-          const raw = await env.SUBS.get(k.name);
-          if (!raw) continue;
-          const sub = JSON.parse(raw);
-          if (sub.active !== false) out.push({ chat_id: sub.chat_id, lang: sub.lang || "both", jobs_on: sub.jobs_on !== false, news_on: sub.news_on !== false, tips_on: sub.tips_on !== false, market_on: sub.market_on !== false });
-        }
-        cursor = page.list_complete ? null : page.cursor;
-      } while (cursor);
-      // People whose record KV refused are in the repo queue, and they are just
-      // as subscribed as anyone else: a broadcast that skips them is a miss.
-      try {
-        const parked = await githubFile(env, "GET");
-        if (parked.ok) {
-          const data = await parked.json();
-          const list = JSON.parse(decodeURIComponent(escape(atob((data.content || "").replace(/\n/g, ""))))) || [];
-          const known = new Set(out.map((r) => String(r.chat_id)));
-          for (const row of list) {
-            const id = String(row.chat_id || "");
-            if (!id || known.has(id) || row.active === false) continue;
-            known.add(id);
-            out.push({ chat_id: id, lang: row.lang || "both", jobs_on: row.jobs_on !== false,
-              news_on: row.news_on !== false, tips_on: row.tips_on !== false,
-              market_on: row.market_on !== false, parked: true });
-          }
-        }
-      } catch (e) { /* the KV list still stands on its own */ }
+      // KV plus the parked queue, from the one function that builds it.
+      const out = (await allSubs(env)).filter((r) => r.active !== false)
+        .map((r) => ({ chat_id: String(r.chat_id), lang: r.lang || "both",
+          jobs_on: r.jobs_on !== false, news_on: r.news_on !== false,
+          tips_on: r.tips_on !== false, market_on: r.market_on !== false,
+          parked: Boolean(r.parked), first_name: r.first_name || "",
+          username: r.username || "", subscribed_at: r.subscribed_at || "" }));
       const pacing = await pacingFor(env, out.map((r) => r.chat_id));
       for (const row of out) if (pacing[String(row.chat_id)]) row.next_at = pacing[String(row.chat_id)];
       return Response.json({ count: out.length, subscribers: out });
@@ -1659,17 +1651,8 @@ export default {
       if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
         return new Response("forbidden", { status: 403 });
       }
-      const rows = await listSubs(env);
       const chats = new Map();
-      for (const row of rows) chats.set(String(row.chat_id), row.lang || "both");
-      try {
-        const parked = await githubFile(env, "GET");
-        if (parked.ok) {
-          const data = await parked.json();
-          const list = JSON.parse(decodeURIComponent(escape(atob((data.content || "").replace(/\n/g, ""))))) || [];
-          for (const row of list) if (row.chat_id) chats.set(String(row.chat_id), row.lang || "both");
-        }
-      } catch (e) { /* the parked list is a bonus, not a requirement */ }
+      for (const row of await allSubs(env)) chats.set(String(row.chat_id), row.lang || "both");
       const base = await tg(env, "setMyCommands", { commands: commandsFor("both", false) });
       let applied = 0;
       for (const [chatId, lang] of chats) {
