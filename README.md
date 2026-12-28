@@ -1,0 +1,223 @@
+# Egypt Hospitality jobs bot
+
+A Telegram bot that collects hospitality jobs in Egypt (plus Egypt hospitality
+news), publishes them to the Egypt Hospitality group and pushes them to
+subscribers in the bot's DMs. Free tier only: GitHub Actions for the crawler,
+Cloudflare Workers for the bot, no paid services anywhere.
+
+- Bot: [@egypthospitality_bot](https://t.me/egypthospitality_bot)
+- Group (the "channel"): `-1001950257452`, [@EgyptHospitality1](https://t.me/EgyptHospitality1)
+- Owner/admin chat id: `464712728` (only this chat can run admin commands)
+- Brand site: egypthospitality.org, contact connect@egypthospitality.org
+
+## How it fits together
+
+```
+Cloudflare Worker cron (*/5 min)
+        │  dispatches the workflow (GitHub's own scheduler never fired reliably)
+        ▼
+GitHub Actions: .github/workflows/bot.yml
+        │  runs  python -m hospitality_jobs
+        ▼
+Python crawler (hospitality_jobs/)
+        │  reads sources, writes data/items.json + data/state.json, commits them
+        │  posts to the group and DMs subscribers directly through the Bot API
+        ▼
+Telegram
+
+Telegram ──webhook──▶ Cloudflare Worker (worker/worker.js)
+        │  /start, /settings, /links, /stop, /reset, admin commands
+        │  subscriber records in KV, welcome packs, message log, reaction counts
+        ▼
+Cloudflare KV namespace SUBS
+```
+
+Two halves, two deployment paths:
+
+- **Python half** (`hospitality_jobs/`): deployed by pushing to `main`. The
+  workflow checks out the repo on every run, so a push is a deploy.
+- **Worker half** (`worker/worker.js`): deployed through the Cloudflare API (see
+  below). A push alone does **not** update the Worker.
+
+## Where everything lives
+
+| Thing | Where |
+| --- | --- |
+| Code | this repo, `main` branch |
+| Crawler schedule | Cloudflare Worker cron `*/5 * * * *`, which calls the GitHub workflow dispatch API |
+| Workflow | `.github/workflows/bot.yml` (`workflow_dispatch` only) |
+| Queue + pacing counters | `data/items.json`, `data/state.json` (committed by the workflow after each run) |
+| Content bank (candidate tips) | `data/content_bank.json` |
+| Sources | `data/sources.json`, plus `hospitality_jobs/sources.py`, `brands.py`, `linkedin_jobs.py`, `telegram_jobs.py`, `news.py` |
+| Subscribers | Cloudflare KV namespace `b027bf00fc8f484088b2e9a928ee0cac`, keys `sub:<chat_id>` |
+| Admin switches | same KV: `admin:paused`, `admin:contact_block` |
+| Message log | same KV, keys `log:<iso-ts>:<rand>`, 7-day TTL; read via `GET /log` |
+| Reaction counts | same KV, keys `react:<chat>:<message>`; read via `GET /reactions?chat=<id>` |
+| Welcome pack text | same KV: `welcome:job:1:<lang>`, `welcome:job:2:<lang>`, `welcome:close:<lang>`, `welcome:news:<lang>` (rewritten by the crawler every run) |
+| Card template | `brand/card-template.html` + `brand/make_card.py` (fonts, logo, icons alongside) |
+| Cloudflare account | `3e086536ba10cc440e2baa9311ab12a8` |
+| Worker | `egypt-hospitality-bot` at https://egypt-hospitality-bot.ahmd-elbhnsy.workers.dev |
+
+### Secrets
+
+Set as Cloudflare Worker secrets (never in the repo):
+
+| Name | What it is |
+| --- | --- |
+| `BOT_TOKEN` | Telegram bot token from BotFather |
+| `WEBHOOK_SECRET` | `secret_token` on the Telegram webhook, checked on every update |
+| `SHARED_SECRET` | the `x-bot-secret` header for `/subs`, `/welcome`, `/log`, `/reactions`, `/admin/state` |
+| `GH_TOKEN` | classic GitHub PAT with `repo` + `workflow`, used to dispatch the crawler |
+
+The Python side needs `BOT_TOKEN`, `CHANNEL_ID`, `ADMIN_CHAT_ID`, `WORKER_URL`,
+`WORKER_SECRET` as repository secrets/environment (see `hospitality_jobs/bot.py`
+`Config`). If you need the bot token, it comes from the user's vault, not from
+this repo.
+
+## Deploying
+
+**Python half** (crawler, renderers, bot logic):
+
+```bash
+git add -A && git commit -m "..." && git push origin main
+```
+
+**Worker half** (commands, subscriber store, welcome packs):
+
+```bash
+curl -X PUT "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/scripts/egypt-hospitality-bot" \
+  -H "Authorization: Bearer $CF_TOKEN" \
+  -F "metadata=@meta.json;type=application/json" \
+  -F "worker.js=@worker/worker.js;type=application/javascript+module"
+# then re-PUT each secret; a script upload drops them
+for s in BOT_TOKEN WEBHOOK_SECRET SHARED_SECRET GH_TOKEN; do
+  curl -X PUT "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/scripts/egypt-hospitality-bot/secrets" \
+    -H "Authorization: Bearer $CF_TOKEN" -H "content-type: application/json" \
+    --data "{\"name\":\"$s\",\"text\":\"$VALUE\",\"type\":\"secret_text\"}"
+done
+```
+
+`meta.json`:
+
+```json
+{"main_module":"worker.js","compatibility_date":"2026-12-01",
+ "bindings":[{"type":"kv_namespace","name":"SUBS","namespace_id":"b027bf00fc8f484088b2e9a928ee0cac"}]}
+```
+
+**Webhook** (after deploying the Worker):
+
+```bash
+curl -X POST "https://api.telegram.org/bot$BOT_TOKEN/setWebhook" \
+  -H 'content-type: application/json' \
+  -d "{\"url\":\"https://egypt-hospitality-bot.ahmd-elbhnsy.workers.dev/\",
+       \"secret_token\":\"$WEBHOOK_SECRET\",
+       \"allowed_updates\":[\"message\",\"callback_query\",\"message_reaction\",\"message_reaction_count\"]}"
+```
+
+**Never** edit the Worker in the Cloudflare dashboard editor: it mangles Arabic
+and emoji. Deploy from the file.
+
+## Commands
+
+Subscriber-facing (menu follows each subscriber's chosen language, set per chat
+with `setMyCommands`; the bot-wide default is bilingual, Arabic first):
+
+| Command | What it does |
+| --- | --- |
+| `/start` | language picker, then the topic question, then the welcome pack |
+| `/settings` | language + jobs/news toggles; for the admin also the contact-block switch |
+| `/links` | the brand's channels |
+| `/stop` | stop DMs |
+| `/reset` | erase the subscriber record and the chat's command menu |
+
+Admin only (silence for everyone else, no refusal, no hint the command exists):
+
+| Command | What it does |
+| --- | --- |
+| `/subs` | active, ever-started and stopped counts, then one line per subscriber |
+| `/stats` | today's counts and the queue |
+| `/queue` | what is waiting, newest first |
+| `/sources` | source health |
+| `/find <text>` | search open roles |
+| `/pause`, `/resume` | pause/resume channel posts (`admin:paused`) |
+| `/post <text>` | preview a post, publish to the group on a confirm tap |
+
+## Pacing (as of 28 Dec 2026)
+
+Channel/group:
+
+- 9 posts a day in total (`CHANNEL_DAILY_CAP`)
+- at most 5 of them may be backlog (`CHANNEL_BACKLOG_PER_DAY`)
+- backlog posts at least 90 minutes apart (`CHANNEL_BACKLOG_GAP_MINUTES`)
+- new items at least 45 minutes apart (`CHANNEL_NEW_GAP_MINUTES`)
+- new items always go before backlog
+- a freeze line (`channel_since` in state) stops anything found before it from
+  ever being published
+
+DMs:
+
+- one item per run
+- 30 minutes minimum between DMs
+- 9 a day
+
+Candidate tips (`post_tip` in `bot.py`, switch `tips` in state, default off):
+
+- one a day at most, at 18:00 Cairo (`TIP_HOUR`)
+- out of the same nine-post budget, never an extra post
+- only when at least 4 fresh jobs are waiting (`TIP_MIN_JOBS_WAITING`)
+
+Freshness: 7 days for news and aggregators, 30 days for brand careers sites
+(`MAX_ITEM_AGE_DAYS`, `BRAND_MAX_AGE_DAYS`).
+
+## Post shapes
+
+One item per message, never bundled. Each post: emoji-led Arabic line, the same
+line in English, place and date on one line, one apply line with the link,
+short hashtags. With the contact block on (default), every post carries two
+buttons: an email copy button (`copy_text`) and the WhatsApp URL button.
+
+The welcome pack is at most two roles, each its own message, then a closing
+line, then at most one news item, three seconds apart, rendered by the crawler
+and stored in KV.
+
+## The card template
+
+`brand/make_card.py` renders a 1080x1350 job card with the real logo, brand
+fonts and the eight-entry contact row:
+
+```bash
+python3 brand/make_card.py --role "Executive Sales" --hotel "Marriott Mena House Cairo" \
+    --city Cairo --posted "28 Dec 2026" --out /tmp/card.png
+```
+
+Needs headless Google Chrome. The logo is cut from the brand plate (transparent
+PNG, `brand/logo-base.png`); the icons are Tabler outline glyphs (MIT). Cards are
+for the first post of the day and for department-head roles only, not for
+routine entry-level posts. The card is **not wired into the posting path yet**:
+it needs a `sendPhoto` branch in `post_channel` when the owner signs it off.
+
+## Known limitations
+
+- The "channel" is a **supergroup**, not a channel. Telegram shows no view counts
+  there, and the bot's privacy mode is on, so it cannot see member messages or
+  replies. Reactions are the only engagement signal, recorded per message.
+- Scoped command menus need the chat to exist: `setMyCommands` with a chat scope
+  for an unknown chat fails with "chat not found", so menus cannot be tested with
+  fake chats.
+- KV is eventually consistent (~1 minute). A record or log line can appear to be
+  missing right after it is written.
+- LinkedIn is read from guest/public pages only, never through the owner's
+  session. On 429/999 the source backs off for the day.
+- The Worker cron dispatches the workflow; GitHub's own `schedule` never fired,
+  which is why the cron lives on the Worker.
+- No subscriber count is ever shown to a subscriber (owner decision).
+
+## Local checks
+
+```bash
+python3 -c "import ast;ast.parse(open('hospitality_jobs/bot.py').read())"
+node --check worker/worker.js
+```
+
+Both are worth running before a push: a syntax error in `bot.py` fails the whole
+crawler run, and a syntax error in the Worker takes the bot offline.
