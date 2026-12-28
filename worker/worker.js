@@ -1574,6 +1574,24 @@ export default {
         }
         cursor = page.list_complete ? null : page.cursor;
       } while (cursor);
+      // People whose record KV refused are in the repo queue, and they are just
+      // as subscribed as anyone else: a broadcast that skips them is a miss.
+      try {
+        const parked = await githubFile(env, "GET");
+        if (parked.ok) {
+          const data = await parked.json();
+          const list = JSON.parse(decodeURIComponent(escape(atob((data.content || "").replace(/\n/g, ""))))) || [];
+          const known = new Set(out.map((r) => String(r.chat_id)));
+          for (const row of list) {
+            const id = String(row.chat_id || "");
+            if (!id || known.has(id) || row.active === false) continue;
+            known.add(id);
+            out.push({ chat_id: id, lang: row.lang || "both", jobs_on: row.jobs_on !== false,
+              news_on: row.news_on !== false, tips_on: row.tips_on !== false,
+              market_on: row.market_on !== false, parked: true });
+          }
+        }
+      } catch (e) { /* the KV list still stands on its own */ }
       const pacing = await pacingFor(env, out.map((r) => r.chat_id));
       for (const row of out) if (pacing[String(row.chat_id)]) row.next_at = pacing[String(row.chat_id)];
       return Response.json({ count: out.length, subscribers: out });
