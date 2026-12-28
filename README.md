@@ -149,7 +149,9 @@ Channel/group:
 - 9 posts a day in total (`CHANNEL_DAILY_CAP`)
 - at most 5 of them may be backlog (`CHANNEL_BACKLOG_PER_DAY`)
 - backlog posts at least 90 minutes apart (`CHANNEL_BACKLOG_GAP_MINUTES`)
-- new items at least 45 minutes apart (`CHANNEL_NEW_GAP_MINUTES`)
+- new items at least 75 minutes apart (`CHANNEL_NEW_GAP_MINUTES`), which spreads
+  the day's nine posts from morning to evening instead of emptying the day by
+  noon
 - new items always go before backlog
 - a freeze line (`channel_since` in state) stops anything found before it from
   ever being published
@@ -162,8 +164,13 @@ DMs:
 
 Candidate tips (`post_tip` in `bot.py`, switch `tips` in state, default off):
 
-- one a day at most, at 18:00 Cairo (`TIP_HOUR`)
+- one a day at most, from 18:00 Cairo (`TIP_HOUR`)
 - out of the same nine-post budget, never an extra post
+- one slot is held back for it until 18:00 (`tip_reserved_slot`), so a busy
+  morning cannot spend the slot the evening post was meant to have; once the tip
+  posts, the reservation lifts and the remaining budget is free again
+- the tip is checked before the job and news posts in each run, so it gets the
+  slot it reserved
 - only when at least 4 fresh jobs are waiting (`TIP_MIN_JOBS_WAITING`)
 
 Freshness: 7 days for news and aggregators, 30 days for brand careers sites

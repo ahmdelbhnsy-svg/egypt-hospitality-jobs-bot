@@ -35,13 +35,17 @@ CHANNEL_DAILY_CAP = 9
 CHANNEL_BACKLOG_PER_DAY = 5
 CHANNEL_BACKLOG_GAP_MINUTES = 90
 # New items jump the queue but still keep their distance: without this, three
-# separate runs posted three new roles within three minutes.
-CHANNEL_NEW_GAP_MINUTES = 45
+# separate runs posted three new roles within three minutes. 75 minutes spreads
+# the day's nine posts from the morning to the evening; at 45 the whole day was
+# out before noon and the channel was silent for the rest of it.
+CHANNEL_NEW_GAP_MINUTES = 75
 # Candidate-facing posts: one a day at most, in the evening when the day's jobs
 # are already out, and only when at least this many fresh roles are waiting so a
 # tip never takes a job's slot. The ratio is 7 jobs + 1 news + 1 tip at the cap.
 TIP_HOUR = 18
 TIP_MIN_JOBS_WAITING = 4
+# One channel slot is held back for the tip until TIP_HOUR, so a busy morning
+# cannot spend the slot the evening post was meant to have.
 MAX_ITEM_AGE_DAYS = 7
 # Hotel groups leave a role open for weeks, so a brand's own site gets a longer
 # window than news feeds and aggregators.
@@ -425,6 +429,16 @@ def dm_budget(store):
     return today, max(0, DM_DAILY_CAP - count), gap
 
 
+def tip_reserved_slot(store):
+    """1 while today's tip is still to come, else 0."""
+    if store.get_state("tips") != "on":
+        return 0
+    now = datetime.now(ZoneInfo("Africa/Cairo"))
+    if store.get_state("tip_day") == now.strftime("%Y-%m-%d"):
+        return 0
+    return 1 if now.hour < TIP_HOUR else 0
+
+
 def post_channel(bot, store, config, kind, limit, renderer):
     """Publish one item to the channel, paced and capped for the day."""
     if not config.channel:
@@ -433,8 +447,10 @@ def post_channel(bot, store, config, kind, limit, renderer):
         log("channel paused by admin since %s" % store.get_state("channel_paused"))
         return 0
     today, room, backlog_room, gap = channel_budget(store)
-    if room <= 0:
-        log("channel: daily cap of %d reached" % CHANNEL_DAILY_CAP)
+    reserve = tip_reserved_slot(store)
+    if room - reserve <= 0:
+        log("channel: daily cap of %d reached%s" % (
+            CHANNEL_DAILY_CAP, " (one slot held for the evening tip)" if reserve else ""))
         return 0
     pending = store.pending_channel(kind, limit=500)
     # Freeze line: everything found before channel_since stays pending in the
@@ -614,6 +630,12 @@ def post_tip(bot, store, config):
 
 def broadcast(bot, store, config):
     total = 0
+    # The tip goes first: it owns the slot it reserved, and after it posts the
+    # reservation lifts so the rest of the day's budget is free again.
+    try:
+        total += post_tip(bot, store, config)
+    except Exception as exc:  # a tip is never worth failing a run for
+        log("tip: skipped (%s)" % exc)
     if "jobs" in config.feeds:
         post_channel(bot, store, config, "jobs", MAX_JOBS_PER_RUN, render.render_job)
         total += broadcast_feed(bot, store, config, "jobs", MAX_JOBS_PER_RUN,
@@ -622,10 +644,6 @@ def broadcast(bot, store, config):
         post_channel(bot, store, config, "news", MAX_NEWS_PER_RUN, render.render_news)
         total += broadcast_feed(bot, store, config, "news", MAX_NEWS_PER_RUN,
                                 render.render_news)
-    try:
-        total += post_tip(bot, store, config)
-    except Exception as exc:  # a tip is never worth failing a run for
-        log("tip: skipped (%s)" % exc)
     return total
 
 
