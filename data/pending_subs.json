@@ -19,16 +19,6 @@
   "updated_at": "2026-12-28T10:56:59.057Z"
  },
  {
-  "chat_id": "999999995",
-  "jobs_on": false,
-  "news_on": false,
-  "lang": null,
-  "active": true,
-  "tips_on": false,
-  "market_on": false,
-  "updated_at": "2026-12-28T10:59:09.375Z"
- },
- {
   "chat_id": "8772032724",
   "jobs_on": true,
   "news_on": true,
