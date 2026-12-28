@@ -126,19 +126,25 @@ def sync_admin_state(store, config):
         log("admin state not read: %s" % exc)
         return
     store.set_state("channel_paused", data.get("paused_at") or "")
+    store.set_state("contact_block", "on" if data.get("contact_block", True) else "off")
     log("channel %s" % ("paused since " + str(data.get("paused_at")) if data.get("paused") else "running"))
 
 
 def publish_welcome_packs(store, config):
-    """Render the first-message packs the Worker sends the moment someone joins."""
+    """Render the first-message packs the Worker sends the moment someone joins.
+
+    One item per message: two roles, a closing line, then at most one news item.
+    """
     if not (config.worker_url and config.worker_secret):
         return
-    jobs = newest_open(store, "jobs", 3)
-    news = newest_open(store, "news", 2)
+    jobs = newest_open(store, "jobs", 2)
+    news = newest_open(store, "news", 1)
     payload = {}
     for lang in ("ar", "en", "both"):
-        payload["jobs:" + lang] = "\n\n".join(render.render_job(j, lang) for j in jobs) if jobs else ""
-        payload["news:" + lang] = "\n\n".join(render.render_news(n, lang) for n in news) if news else ""
+        for index, job in enumerate(jobs, start=1):
+            payload["job:%d:%s" % (index, lang)] = render.render_job(job, lang, contact=False)
+        payload["news:" + lang] = render.render_news(news[0], lang, contact=False) if news else ""
+        payload["close:" + lang] = render.render_welcome_close(lang)
     body = json.dumps(payload).encode("utf-8")
     try:
         request = urllib.request.Request(
@@ -442,10 +448,12 @@ def post_channel(bot, store, config, kind, limit, renderer):
     if config.dry_run or bot is None:
         log("DRY-RUN channel %s: would post %s" % (kind, chosen[0].get("title")))
         return 0
+    contact = store.get_state("contact_block") != "off"
+    markup = render.contact_keyboard() if contact else None
     posted = []
     for item in chosen:
         try:
-            bot.send(config.channel, renderer(item, "both"))
+            bot.send(config.channel, renderer(item, "both", contact=contact), reply_markup=markup)
             posted.append(item["uid"])
         except TelegramError as exc:
             log("channel %s post failed: %s" % (kind, exc))
@@ -495,12 +503,14 @@ def broadcast_feed(bot, store, config, kind, limit, renderer):
         return len(pending)
 
     delivered = 0
+    contact = store.get_state("contact_block") != "off"
+    markup = render.contact_keyboard() if contact else None
     for lang, chat_ids in by_lang.items():
-        texts = [renderer(item, lang) for item in pending]
+        texts = [renderer(item, lang, contact=contact) for item in pending]
         for chat_id in chat_ids:
             try:
                 for text in texts:
-                    bot.send(chat_id, text)
+                    bot.send(chat_id, text, reply_markup=markup)
                     time.sleep(0.1)
                 delivered += 1
             except TelegramError as exc:

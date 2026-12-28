@@ -6,6 +6,7 @@ under it. The subscriber's language choice decides which of the two survives:
 The channel always gets 'both'.
 """
 import re
+from datetime import datetime, timezone
 from html import escape
 
 from .arabic import arabic_date, city_ar, days_ago, role_ar
@@ -13,8 +14,7 @@ from .arabic import arabic_date, city_ar, days_ago, role_ar
 CONTACT_EMAIL = "connect@egypthospitality.org"
 WHATSAPP = "https://wa.me/201055829008"
 
-BASE_TAGS = ["#EgyptHospitality", "#HospitalityLeadersEGY", "#Hotelier",
-             "#Hoteliers", "#Hiring"]
+BASE_TAGS = ["#EgyptHospitality", "#Hotelier", "#Hiring"]
 
 ROLE_EMOJI = [
     ("chef", "\U0001F468\u200D\U0001F373"),
@@ -118,8 +118,25 @@ def _type_en(value):
     return TYPE_EN.get(value.lower().replace("-", " ").strip(), value)
 
 
-def _posted_ar(value):
+def _age_days(value):
+    """Days between the posting date and today, by calendar date."""
     ago = days_ago(value)
+    if ago is None:
+        return None
+    try:
+        posted = str(value)[:10]
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        if posted == today:
+            return 0
+        if ago == 0:
+            return 1
+    except (TypeError, ValueError):
+        pass
+    return ago
+
+
+def _posted_ar(value):
+    ago = _age_days(value)
     if ago is None:
         return ""
     if ago == 0:
@@ -142,7 +159,7 @@ def _days_ar(days):
 
 
 def _posted_en(value):
-    ago = days_ago(value)
+    ago = _age_days(value)
     if ago is None:
         return ""
     if ago == 0:
@@ -157,6 +174,27 @@ def _posted_en(value):
 def city_tag(city):
     key = re.sub(r"\s+", " ", (city or "").strip().lower())
     return CITY_TAG.get(key, "Egypt")
+
+
+CONTACT_BUTTON = {"text": "\U0001F4AC واتساب / WhatsApp", "url": WHATSAPP}
+
+
+def contact_line():
+    return "\u2709\ufe0f %s" % CONTACT_EMAIL
+
+
+def contact_keyboard():
+    """Two boxes at the end of a post: the email as a copy button, then WhatsApp.
+    Stacked, because the address is long and would be cut short side by side."""
+    copy = {"text": "\u2709\ufe0f %s" % CONTACT_EMAIL,
+            "copy_text": {"text": CONTACT_EMAIL}}
+    return {"inline_keyboard": [[copy], [dict(CONTACT_BUTTON)]]}
+
+
+def news_hashtags():
+    """Short set for a news item: no #Hiring, that belongs to a role."""
+    tags = [t for t in BASE_TAGS if t != "#Hiring"]
+    return " ".join(tags)
 
 
 def hashtag_line(city=None):
@@ -192,7 +230,8 @@ def _blocks_to_text(blocks, lang):
     return "\n".join(out)
 
 
-def render_job(job, lang="both"):
+def render_job(job, lang="both", contact=True):
+    """One role, one message. Short: head, place and date on one line, apply, tags."""
     title = (job.get("title") or "").strip()
     employer = (job.get("employer") or "").strip()
     city = (job.get("city") or "").strip()
@@ -201,9 +240,7 @@ def render_job(job, lang="both"):
     emoji = role_emoji(title)
 
     ar_head = "%s مطلوب %s في %s" % (emoji, role_a or title, city_a)
-    # A post written only in Arabic has no English title to print. Repeating the
-    # Arabic line underneath is noise, so the English line carries the facts
-    # instead: the venue when it has a Latin name, and the place.
+
     latin_title = bool(re.search(r"[A-Za-z]{2,}", title))
     if latin_title:
         en_head = "%s %s" % (emoji, title)
@@ -214,20 +251,14 @@ def render_job(job, lang="both"):
         if _employer_ok(employer) and re.search(r"[A-Za-z]{2,}", employer):
             en_head += " at %s" % employer
     city_en = city if re.search(r"[A-Za-z]{2,}", city or "") else (city_tag(city) if city_tag(city) != "Egypt" else "")
-    en_head += " — %s, Egypt" % city_en if city_en else " — Egypt"
+    if city_en:
+        en_head += " — %s" % city_en
 
-    place_ar = " — ".join(dict.fromkeys(x for x in (city_a, "مصر") if x))
-    place_en = " — ".join(dict.fromkeys(
-        x for x in (employer if _employer_ok(employer) and re.search(r"[A-Za-z]{2,}", employer) else "",
-                    (city if re.search(r"[A-Za-z]{2,}", city or "") else (city_tag(city) if city_tag(city) != "Egypt" else ""))
-                    if city and city.lower() != "egypt" else "", "Egypt") if x))
-
-    kind_ar = _type_ar(job.get("employment_type"))
-    kind_en = _type_en(job.get("employment_type"))
     posted_ar = _posted_ar(job.get("posted_at"))
     posted_en = _posted_en(job.get("posted_at"))
-    meta_ar = " · ".join(x for x in (kind_ar, posted_ar) if x)
-    meta_en = " · ".join(x for x in (kind_en, posted_en) if x)
+    # city and date share one line, in each language
+    place_ar = " · ".join(x for x in (city_a, posted_ar) if x)
+    place_en = " · ".join(x for x in (city_en or "Egypt", posted_en) if x)
 
     url = (job.get("url") or "").strip()
 
@@ -236,23 +267,16 @@ def render_job(job, lang="both"):
         (None, None),
         ("\U0001F4CD %s" % place_ar, "\U0001F4CD %s" % place_en),
         (None, None),
-        ("\U0001F4BC %s" % (meta_ar or meta_en), "\U0001F4BC %s" % (meta_en or meta_ar)),
-        (None, None),
         (APPLY_AR, APPLY_EN),
-        (LINK_MARKER, LINK_MARKER),
         (url or None, url or None),
-        (None, None),
-        (CONTACT_AR, CONTACT_EN),
-        ("\u2709\ufe0f %s" % CONTACT_EMAIL, "\u2709\ufe0f %s" % CONTACT_EMAIL),
-        ("\U0001F4F1 WhatsApp: %s" % WHATSAPP, "\U0001F4F1 WhatsApp: %s" % WHATSAPP),
         (None, None),
         (hashtag_line(city), None),
     ]
-    text = _blocks_to_text(blocks, lang)
-    return text.replace(LINK_MARKER, LINK_LABEL.get(lang, LINK_AR))
+    # The email rides in a copy button on the keyboard, not a line of text.
+    return _blocks_to_text(blocks, lang)
 
 
-def render_news(item, lang="both"):
+def render_news(item, lang="both", contact=True):
     title_ar = (item.get("title_ar") or "").strip()
     title_en = (item.get("title_en") or item.get("title") or "").strip()
     summary = (item.get("summary") or "").strip()
@@ -267,11 +291,30 @@ def render_news(item, lang="both"):
         blocks.append(("\U0001F4DD %s" % summary, "\U0001F4DD %s" % summary))
         blocks.append((None, None))
     if url:
-        blocks.append(("\U0001F517 %s" % source, "\U0001F517 %s" % source))
+        if source:
+            line = "\U0001F517 %s" % source
+            blocks.append((line, line))
         blocks.append((url, url))
         blocks.append((None, None))
-    blocks.append((hashtag_line("Egypt"), None))
+    blocks.append((news_hashtags(), None))
+    # The email rides in a copy button on the keyboard, not a line of text.
     return _blocks_to_text(blocks, lang)
+
+
+WELCOME_CLOSE = {
+    "ar": ("\U0001F4EC دي أحدث الوظائف المفتوحة دلوقتي. هبعتلك كل جديد أول ما ينزل.\n"
+           "• /settings تغيّر اللغة أو توقف أي نوع\n• /links كل قنواتنا"),
+    "en": ("\U0001F4EC Those are the newest roles open right now. I will send you new ones as they arrive.\n"
+           "• /settings to change the language or pause either feed\n• /links all our channels"),
+}
+
+
+def render_welcome_close(lang="both"):
+    if lang == "en":
+        return WELCOME_CLOSE["en"]
+    if lang == "ar":
+        return WELCOME_CLOSE["ar"]
+    return WELCOME_CLOSE["ar"] + "\n\n" + WELCOME_CLOSE["en"]
 
 
 WELCOME = {

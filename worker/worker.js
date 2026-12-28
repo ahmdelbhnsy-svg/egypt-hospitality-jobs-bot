@@ -195,6 +195,45 @@ async function countSubs(env) {
 
 const ADMIN_CHAT_ID = "464712728";
 
+// ---------------------------------------------------------- command menus ---
+// Telegram shows a chat's own command list when one is set for that chat, and the
+// bot's default list otherwise. So a subscriber's menu follows the language they
+// chose inside the bot, not their Telegram app language. The default list (set on
+// the bot itself) is bilingual, Arabic first.
+const CMD_BASE = {
+  ar: { start: "\u0627\u0628\u062f\u0623", settings: "\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0648\u0627\u0644\u0644\u063a\u0629", links: "\u0642\u0646\u0648\u0627\u062a\u0646\u0627", reset: "\u0627\u0645\u0633\u062d \u0628\u064a\u0627\u0646\u0627\u062a\u064a", stop: "\u0625\u064a\u0642\u0627\u0641 \u0627\u0644\u0631\u0633\u0627\u0626\u0644" },
+  en: { start: "Start", settings: "Settings and language", links: "Our channels", reset: "Erase my record", stop: "Stop messages" },
+};
+const CMD_ADMIN = {
+  ar: { subs: "\u0627\u0644\u0645\u0634\u062a\u0631\u0643\u064a\u0646 (\u0623\u062f\u0645\u0646)", stats: "\u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0629 \u0648\u0627\u0644\u0637\u0627\u0628\u0648\u0631 (\u0623\u062f\u0645\u0646)", queue: "\u0627\u0644\u0637\u0627\u0628\u0648\u0631 (\u0623\u062f\u0645\u0646)", sources: "\u062d\u0627\u0644\u0629 \u0627\u0644\u0645\u0635\u0627\u062f\u0631 (\u0623\u062f\u0645\u0646)", find: "\u062f\u0648\u0651\u0631 \u0639\u0644\u0649 \u0648\u0638\u064a\u0641\u0629 (\u0623\u062f\u0645\u0646)", pause: "\u0648\u0642\u0651\u0641 \u0627\u0644\u0642\u0646\u0627\u0629 (\u0623\u062f\u0645\u0646)", resume: "\u0634\u063a\u0651\u0644 \u0627\u0644\u0642\u0646\u0627\u0629 (\u0623\u062f\u0645\u0646)", post: "\u0627\u0646\u0634\u0631 \u0641\u064a \u0627\u0644\u0642\u0646\u0627\u0629 (\u0623\u062f\u0645\u0646)" },
+  en: { subs: "Subscribers (admin)", stats: "Today and queue (admin)", queue: "Queue (admin)", sources: "Source health (admin)", find: "Search open roles (admin)", pause: "Pause channel (admin)", resume: "Resume channel (admin)", post: "Publish to channel (admin)" },
+};
+function commandsFor(lang, admin) {
+  const pick2 = (table, c) => (lang === "ar" ? table.ar[c] : lang === "en" ? table.en[c] : table.ar[c] + " / " + table.en[c]);
+  const out = ["start", "settings", "links", "reset", "stop"].map((c) => ({ command: c, description: pick2(CMD_BASE, c) }));
+  if (admin) {
+    for (const c of ["subs", "stats", "queue", "sources", "find", "pause", "resume", "post"]) {
+      out.push({ command: c, description: pick2(CMD_ADMIN, c) });
+    }
+  }
+  return out;
+}
+// A menu is cosmetic: if Telegram refuses (scope limit, old API), the chat keeps
+// the default list and the flow carries on. Returns the API result for reporting.
+async function applyMenu(env, chatId, lang, admin) {
+  const res = await tg(env, "setMyCommands", {
+    commands: commandsFor(lang || "both", Boolean(admin)),
+    scope: { type: "chat", chat_id: Number(chatId) },
+  });
+  if (!res || !res.ok) console.warn("setMyCommands failed for", chatId, res && res.description);
+  return res;
+}
+async function clearMenu(env, chatId) {
+  const res = await tg(env, "deleteMyCommands", { scope: { type: "chat", chat_id: Number(chatId) } });
+  if (!res || !res.ok) console.warn("deleteMyCommands failed for", chatId, res && res.description);
+  return res;
+}
+
 // ------------------------------------------------------------ admin views ---
 const CHANNEL_ID = "-1001950257452";
 const CHANNEL_HANDLE = "EgyptHospitality1";
@@ -445,6 +484,26 @@ async function handleUpdate(env, update) {
       return;
     }
     const data = q.data || "";
+    if (data.startsWith("c:")) {
+      if (String(chatId) !== ADMIN_CHAT_ID) return;
+      const was = (await env.SUBS.get("admin:contact_block")) !== "off";
+      await env.SUBS.put("admin:contact_block", was ? "off" : "on");
+      const nowOn = !was;
+      const markup = settingsKeyboard(sub);
+      markup.inline_keyboard.push([
+        { text: nowOn ? "📩 Contact block: ON" : "📩 Contact block: OFF", callback_data: "c:t" },
+      ]);
+      await tg(env, "editMessageText", {
+        chat_id: chatId,
+        message_id: q.message.message_id,
+        text: pick(TEXT.settings, sub.lang || "both") + "\n\n" +
+          (nowOn ? "📩 Contact block on: every post ends with the email line and the WhatsApp button."
+                 : "📩 Contact block off: posts end at the hashtags."),
+        parse_mode: "HTML",
+        reply_markup: markup,
+      });
+      return;
+    }
     if (data.startsWith("pd:")) {
       if (String(chatId) !== ADMIN_CHAT_ID) return;
       const parts = data.split(":");
@@ -474,6 +533,7 @@ async function handleUpdate(env, update) {
       const wanted = data.slice(2);
       sub.lang = wanted;
       await putSub(env, chatId, sub);
+      await applyMenu(env, chatId, sub.lang, String(chatId) === ADMIN_CHAT_ID);
       // Always show step two, even when the language is the one already chosen:
       // someone pressing the button again expects the flow to continue, not to
       // sit there doing nothing.
@@ -500,6 +560,7 @@ async function handleUpdate(env, update) {
       sub.jobs_on = choice === "jobs" || choice === "both";
       sub.news_on = choice === "news" || choice === "both";
       await putSub(env, chatId, sub);
+      await applyMenu(env, chatId, sub.lang, String(chatId) === ADMIN_CHAT_ID);
       const n = await countSubs(env);
       const lang2 = sub.lang || "both";
       const jobsOn = sub.jobs_on !== false, newsOn = sub.news_on !== false;
@@ -574,6 +635,7 @@ async function handleUpdate(env, update) {
     sub.username = msg.chat.username || sub.username;
     sub.first_name = msg.chat.first_name || sub.first_name;
     await putSub(env, chatId, sub);
+    if (sub.lang) await applyMenu(env, chatId, sub.lang, String(chatId) === ADMIN_CHAT_ID);
     if (!sub.lang) {
       await tg(env, "sendMessage", { chat_id: chatId, text: TEXT.choose, parse_mode: "HTML", reply_markup: langKeyboard() });
     } else {
@@ -645,6 +707,7 @@ async function handleUpdate(env, update) {
       return;
     }
     await env.SUBS.delete(key(chatId));
+    await clearMenu(env, chatId);
     await tg(env, "sendMessage", {
       chat_id: chatId,
       text: pick(TEXT.reset, sub.lang || "both"),
@@ -659,7 +722,14 @@ async function handleUpdate(env, update) {
   }
   if (cmd === "/settings") {
     sub = sub || (await putSub(env, chatId, { jobs_on: true, news_on: true, active: true }));
-    await tg(env, "sendMessage", { chat_id: chatId, text: pick(TEXT.settings, lang), parse_mode: "HTML", reply_markup: settingsKeyboard(sub) });
+    const markup = settingsKeyboard(sub);
+    if (String(chatId) === ADMIN_CHAT_ID) {
+      const on = (await env.SUBS.get("admin:contact_block")) !== "off";
+      markup.inline_keyboard.push([
+        { text: on ? "📩 Contact block: ON" : "📩 Contact block: OFF", callback_data: "c:t" },
+      ]);
+    }
+    await tg(env, "sendMessage", { chat_id: chatId, text: pick(TEXT.settings, lang), parse_mode: "HTML", reply_markup: markup });
     return;
   }
   if (cmd === "/links") {
@@ -721,7 +791,12 @@ export default {
         return new Response("forbidden", { status: 403 });
       }
       const pausedAt = await env.SUBS.get("admin:paused");
-      return Response.json({ paused: Boolean(pausedAt), paused_at: pausedAt || null });
+      const contact = await env.SUBS.get("admin:contact_block");
+      return Response.json({
+        paused: Boolean(pausedAt),
+        paused_at: pausedAt || null,
+        contact_block: contact !== "off",
+      });
     }
 
     if (url.pathname === "/welcome" && request.method === "POST") {
