@@ -10,9 +10,12 @@
  "linkedin_last_at": "2026-12-28T07:09:14+00:00",
  "linkedin_blocked_on": "2026-12-28",
  "dm_day": "2026-12-28",
- "dm_count": 2,
- "dm_last_at": "2026-12-28T08:15:36+00:00",
+ "dm_count": 3,
+ "dm_last_at": "2026-12-28T08:50:37+00:00",
  "channel_paused": "",
  "contact_block": "on",
- "tips": "on"
+ "tips": "on",
+ "last_dm_chat": "954962395",
+ "last_dm_msg": "211",
+ "last_dm_kind": "jobs"
 }
