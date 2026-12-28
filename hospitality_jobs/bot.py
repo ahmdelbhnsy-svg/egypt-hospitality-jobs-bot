@@ -111,6 +111,24 @@ def newest_open(store, kind, limit):
     return rows[:limit]
 
 
+def sync_admin_state(store, config):
+    """Read the admin pause flag from the Worker so a /pause stops the channel."""
+    if not (config.worker_url and config.worker_secret):
+        return
+    try:
+        request = urllib.request.Request(
+            config.worker_url.rstrip("/") + "/admin/state",
+            headers={"x-bot-secret": config.worker_secret,
+                     "User-Agent": "egypt-hospitality-bot/1.0"})
+        with urllib.request.urlopen(request, timeout=20) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        log("admin state not read: %s" % exc)
+        return
+    store.set_state("channel_paused", data.get("paused_at") or "")
+    log("channel %s" % ("paused since " + str(data.get("paused_at")) if data.get("paused") else "running"))
+
+
 def publish_welcome_packs(store, config):
     """Render the first-message packs the Worker sends the moment someone joins."""
     if not (config.worker_url and config.worker_secret):
@@ -286,12 +304,15 @@ def crawl_jobs(store):
     known_fp = store.known_fingerprints("jobs")
     first_run = not known
     fresh = []
+    source_report = {}
     for name, collector in sources.SOURCES:
         started = time.time()
         try:
             found = collector(known)
         except Exception as exc:  # noqa: BLE001 - one source must not stop the rest
             log("source %s failed: %s" % (name, exc))
+            source_report[name] = {"state": "error", "found": 0, "picked": 0,
+                                   "note": str(exc)[:120]}
             continue
         picked = 0
         for job in found:
@@ -306,7 +327,16 @@ def crawl_jobs(store):
             row["kind"] = "jobs"
             fresh.append(row)
             picked += 1
+        source_report[name] = {"state": "live", "found": len(found), "picked": picked,
+                               "seconds": round(time.time() - started)}
         log("source %s: %d new (%.0fs)" % (name, picked, time.time() - started))
+    try:
+        path = os.path.join(os.environ.get("LOCAL_STORE_DIR", "data"), "sources.json")
+        with open(path, "w") as handle:
+            json.dump({"at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                       "sources": source_report}, handle, indent=1)
+    except OSError as exc:
+        log("source report not written: %s" % exc)
     added = store.add_items(fresh) if fresh else []
     if first_run and added:
         uids = [row["uid"] for row in added]
@@ -387,6 +417,9 @@ def dm_budget(store):
 def post_channel(bot, store, config, kind, limit, renderer):
     """Publish one item to the channel, paced and capped for the day."""
     if not config.channel:
+        return 0
+    if store.get_state("channel_paused"):
+        log("channel paused by admin since %s" % store.get_state("channel_paused"))
         return 0
     today, room, backlog_room, gap = channel_budget(store)
     if room <= 0:
@@ -537,6 +570,7 @@ def main():
         log("crawl not due")
 
     store.set_state("http_etags", json.dumps(http.etag_cache()))
+    sync_admin_state(store, config)
     publish_welcome_packs(store, config)
     broadcast(bot, store, config)
     log("subscribers=%d" % store.subscriber_count())

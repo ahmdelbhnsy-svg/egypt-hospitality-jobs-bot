@@ -195,6 +195,140 @@ async function countSubs(env) {
 
 const ADMIN_CHAT_ID = "464712728";
 
+// ------------------------------------------------------------ admin views ---
+const CHANNEL_ID = "-1001950257452";
+const CHANNEL_HANDLE = "EgyptHospitality1";
+const REPO = "ahmdelbhnsy-svg/egypt-hospitality-jobs-bot";
+
+async function repoJson(env, path) {
+  if (!env.GH_TOKEN) return null;
+  const res = await fetch("https://api.github.com/repos/" + REPO + "/contents/" + path, {
+    headers: {
+      authorization: "Bearer " + env.GH_TOKEN,
+      accept: "application/vnd.github.raw",
+      "user-agent": "egypt-hospitality-bot",
+    },
+  });
+  if (!res.ok) return null;
+  try { return JSON.parse(await res.text()); } catch (e) { return null; }
+}
+
+function cairoToday() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo",
+    year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+function minutesSince(iso) {
+  if (!iso) return null;
+  const t = Date.parse(iso);
+  if (isNaN(t)) return null;
+  return Math.max(0, Math.round((Date.now() - t) / 60000));
+}
+
+function waitingItems(state, items) {
+  const since = (state && state.channel_since) || "";
+  return Object.values(items || {})
+    .filter((i) => i.kind === "jobs" && !i.channel_at && (!since || String(i.first_seen || "") >= since))
+    .sort((a, b) => String(b.posted_at || "").localeCompare(String(a.posted_at || "")));
+}
+
+function shortDate(iso) {
+  return iso ? String(iso).slice(0, 10) : "no date";
+}
+
+async function statsText(env) {
+  const state = await repoJson(env, "data/state.json") || {};
+  const items = await repoJson(env, "data/items.json") || {};
+  const today = cairoToday();
+  const used = state.channel_day === today ? Number(state.channel_count || 0) : 0;
+  const dms = state.dm_day === today ? Number(state.dm_count || 0) : 0;
+  const queue = waitingItems(state, items).length;
+  const active = await countSubs(env);
+  const crawlMins = minutesSince(state.last_crawl_at);
+  const paused = await env.SUBS.get("admin:paused");
+  const health = crawlMins === null ? "unknown" : crawlMins <= 25 ? "✅ " + crawlMins + " min ago" : "⚠️ " + crawlMins + " min ago";
+  return [
+    "📊 <b>Stats</b>",
+    "",
+    "channel today: <b>" + used + "/9</b> · " + Math.max(0, 9 - used) + " left",
+    "queue waiting: <b>" + queue + "</b>",
+    "subscribers active: <b>" + active + "</b>",
+    "DMs today: <b>" + dms + "/9</b>",
+    "crawl: " + health,
+    "channel: " + (paused ? "⏸ paused since " + String(paused).slice(11, 16) + " UTC" : "▶️ running"),
+  ].join("\n");
+}
+
+async function queueText(env) {
+  const state = await repoJson(env, "data/state.json") || {};
+  const items = await repoJson(env, "data/items.json") || {};
+  const waiting = waitingItems(state, items);
+  if (!waiting.length) return "📭 <b>Queue</b>\n\nNothing waiting. Everything found has been posted.";
+  const lines = ["📭 <b>Queue</b> — " + waiting.length + " waiting, newest first", ""];
+  for (const item of waiting.slice(0, 15)) {
+    lines.push("• " + shortDate(item.posted_at) + " — " + String(item.title || "").slice(0, 50) +
+      " — " + String(item.employer || "").slice(0, 34) + " — " + (item.city || "Egypt"));
+  }
+  if (waiting.length > 15) lines.push("", "and " + (waiting.length - 15) + " more");
+  return lines.join("\n");
+}
+
+async function sourcesText(env) {
+  const report = await repoJson(env, "data/sources.json");
+  if (!report || !report.sources) return "🔌 <b>Sources</b>\n\nNo report yet from the last crawl.";
+  const lines = ["🔌 <b>Sources</b> — last run " + String(report.at || "").slice(11, 16) + " UTC", ""];
+  for (const [name, info] of Object.entries(report.sources)) {
+    const mark = info.state === "live" ? "✅" : "⚠️";
+    lines.push(mark + " <b>" + name + "</b> — " + (info.found || 0) + " found, " +
+      (info.picked || 0) + " new" + (info.seconds ? ", " + info.seconds + "s" : "") +
+      (info.state === "live" ? "" : " — " + String(info.note || "error").slice(0, 60)));
+  }
+  lines.push("", "🚫 <b>Not usable</b>", "ihg, hyatt, radisson — 403 to any non-browser client");
+  lines.push("marriott-emea, emaar — Oracle instance holds no Egypt roles");
+  lines.push("pickalbatros — single Zenats apply link, no listing");
+  lines.push("jaz — jazhotels.com/careers returns 404");
+  return lines.join("\n");
+}
+
+async function findText(env, keyword) {
+  const items = await repoJson(env, "data/items.json") || {};
+  const needle = keyword.toLowerCase();
+  const rows = Object.values(items)
+    .filter((i) => i.kind === "jobs" && (
+      String(i.title || "").toLowerCase().includes(needle) ||
+      String(i.employer || "").toLowerCase().includes(needle) ||
+      String(i.city || "").toLowerCase().includes(needle)))
+    .sort((a, b) => String(b.posted_at || "").localeCompare(String(a.posted_at || "")))
+    .slice(0, 10);
+  if (!rows.length) return "🔎 No open role matches \"" + keyword + "\".";
+  const lines = ["🔎 <b>" + keyword + "</b> — " + rows.length + " match(es)", ""];
+  for (const r of rows) {
+    lines.push("• " + String(r.title || "").slice(0, 46) + " — " + String(r.employer || "").slice(0, 30) +
+      " — " + (r.city || "Egypt") + " — " + shortDate(r.posted_at));
+    if (r.url) lines.push("  " + r.url);
+  }
+  return lines.join("\n");
+}
+
+async function postDraft(env, chatId, text) {
+  if (!text) {
+    await tg(env, "sendMessage", { chat_id: chatId, text: "Usage: /post followed by the text to publish." });
+    return;
+  }
+  const id = Math.random().toString(36).slice(2, 10);
+  await env.SUBS.put("draft:" + id, text, { expirationTtl: 3600 });
+  await tg(env, "sendMessage", {
+    chat_id: chatId,
+    text: "📝 <b>Preview</b>\n\n" + text + "\n\n<i>Nothing is published until you tap Publish.</i>",
+    parse_mode: "HTML",
+    reply_markup: { inline_keyboard: [[
+      { text: "✅ Publish to channel", callback_data: "pd:y:" + id },
+      { text: "✖️ Cancel", callback_data: "pd:n:" + id },
+    ]] },
+  });
+}
+
+
 // The first message a new subscriber gets: real roles, right away, so joining
 // is never followed by silence. The crawl renders the packs into KV after each
 // run; the Worker only picks and sends them.
@@ -300,7 +434,7 @@ async function handleUpdate(env, update) {
     if (!chatId) return;
     await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
     let sub = await getSub(env, chatId);
-    if (!sub) {
+    if (!sub && String(chatId) !== ADMIN_CHAT_ID) {
       // Buttons live in old messages forever. After a /reset, a tap on one must
       // not quietly put the person back in the store.
       await tg(env, "sendMessage", {
@@ -311,6 +445,31 @@ async function handleUpdate(env, update) {
       return;
     }
     const data = q.data || "";
+    if (data.startsWith("pd:")) {
+      if (String(chatId) !== ADMIN_CHAT_ID) return;
+      const parts = data.split(":");
+      const draft = await env.SUBS.get("draft:" + parts[2]);
+      if (!draft) {
+        await tg(env, "editMessageText", { chat_id: chatId, message_id: q.message.message_id, text: "⌛ That draft expired. Send /post again." });
+        return;
+      }
+      if (parts[1] === "n") {
+        await env.SUBS.delete("draft:" + parts[2]);
+        await tg(env, "editMessageText", { chat_id: chatId, message_id: q.message.message_id, text: "✖️ Cancelled. Nothing was published." });
+        return;
+      }
+      const sent = await tg(env, "sendMessage", { chat_id: CHANNEL_ID, text: draft, parse_mode: "HTML" });
+      await env.SUBS.delete("draft:" + parts[2]);
+      const msgId = sent && sent.result && sent.result.message_id;
+      await tg(env, "editMessageText", {
+        chat_id: chatId,
+        message_id: q.message.message_id,
+        text: sent && sent.ok
+          ? "✅ Published.\n" + (msgId ? "https://t.me/" + CHANNEL_HANDLE + "/" + msgId : "")
+          : "⚠️ Telegram refused it: " + String((sent && sent.description) || "unknown"),
+      });
+      return;
+    }
     if (data.startsWith("l:")) {
       const wanted = data.slice(2);
       sub.lang = wanted;
@@ -423,6 +582,51 @@ async function handleUpdate(env, update) {
     }
     return;
   }
+  const ADMIN_ONLY = ["/subs", "/stats", "/queue", "/sources", "/find", "/pause", "/resume", "/post"];
+  if (ADMIN_ONLY.includes(cmd) && String(chatId) !== ADMIN_CHAT_ID) return; // silence, always
+  if (cmd === "/stats") {
+    await tg(env, "sendMessage", { chat_id: chatId, text: await statsText(env), parse_mode: "HTML" });
+    return;
+  }
+  if (cmd === "/queue") {
+    await tg(env, "sendMessage", { chat_id: chatId, text: await queueText(env), parse_mode: "HTML" });
+    return;
+  }
+  if (cmd === "/sources") {
+    await tg(env, "sendMessage", { chat_id: chatId, text: await sourcesText(env), parse_mode: "HTML" });
+    return;
+  }
+  if (cmd === "/find") {
+    const keyword = msg.text.split(" ").slice(1).join(" ").trim();
+    if (!keyword) {
+      await tg(env, "sendMessage", { chat_id: chatId, text: "Usage: /find keyword (title, venue or city)." });
+      return;
+    }
+    await tg(env, "sendMessage", { chat_id: chatId, text: await findText(env, keyword), parse_mode: "HTML" });
+    return;
+  }
+  if (cmd === "/pause") {
+    const already = await env.SUBS.get("admin:paused");
+    if (already) {
+      await tg(env, "sendMessage", { chat_id: chatId, text: "⏸ Already paused since " + String(already).slice(11, 16) + " UTC." });
+      return;
+    }
+    const at = new Date().toISOString();
+    await env.SUBS.put("admin:paused", at);
+    await tg(env, "sendMessage", { chat_id: chatId, text: "⏸ <b>Channel posting paused</b>\n\nSince " + at.slice(11, 16) + " UTC.\nThe crawl keeps running and nothing is lost; /resume starts posting again.", parse_mode: "HTML" });
+    return;
+  }
+  if (cmd === "/resume") {
+    const was = await env.SUBS.get("admin:paused");
+    await env.SUBS.delete("admin:paused");
+    await tg(env, "sendMessage", { chat_id: chatId, text: was ? "▶️ <b>Posting resumed</b>\n\nWas paused since " + String(was).slice(11, 16) + " UTC." : "▶️ Posting was not paused.", parse_mode: "HTML" });
+    return;
+  }
+  if (cmd === "/post") {
+    const body = msg.text.replace(/^\/post(@\w+)?\s*/i, "").trim();
+    await postDraft(env, chatId, body);
+    return;
+  }
   if (cmd === "/subs") {
     // Admin only, and silence for everyone else: no reply, no refusal, no hint
     // that the command exists.
@@ -510,6 +714,14 @@ export default {
         cursor = page.list_complete ? null : page.cursor;
       } while (cursor);
       return Response.json({ count: out.length, subscribers: out });
+    }
+
+    if (url.pathname === "/admin/state") {
+      if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
+        return new Response("forbidden", { status: 403 });
+      }
+      const pausedAt = await env.SUBS.get("admin:paused");
+      return Response.json({ paused: Boolean(pausedAt), paused_at: pausedAt || null });
     }
 
     if (url.pathname === "/welcome" && request.method === "POST") {
