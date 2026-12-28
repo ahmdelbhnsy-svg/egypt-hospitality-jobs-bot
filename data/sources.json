@@ -1,0 +1,53 @@
+{
+ "at": "2026-12-28T08:26:10+00:00",
+ "sources": {
+  "accor": {
+   "state": "live",
+   "found": 16,
+   "picked": 0,
+   "seconds": 19
+  },
+  "fourseasons": {
+   "state": "live",
+   "found": 0,
+   "picked": 0,
+   "seconds": 3
+  },
+  "hilton": {
+   "state": "live",
+   "found": 0,
+   "picked": 0,
+   "seconds": 11
+  },
+  "rotana": {
+   "state": "live",
+   "found": 5,
+   "picked": 0,
+   "seconds": 0
+  },
+  "sunrise": {
+   "state": "live",
+   "found": 68,
+   "picked": 0,
+   "seconds": 1
+  },
+  "marriott": {
+   "state": "live",
+   "found": 0,
+   "picked": 0,
+   "seconds": 1
+  },
+  "telegram": {
+   "state": "live",
+   "found": 10,
+   "picked": 0,
+   "seconds": 6
+  },
+  "linkedin": {
+   "state": "live",
+   "found": 0,
+   "picked": 0,
+   "seconds": 0
+  }
+ }
+}
