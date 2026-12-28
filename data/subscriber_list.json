@@ -1,7 +1,20 @@
 {
- "updated_at": "2026-12-28T12:25:31+00:00",
- "count": 26,
+ "updated_at": "2026-12-28T12:30:31+00:00",
+ "count": 27,
  "subscribers": [
+  {
+   "chat_id": "925842411",
+   "name": "EsOo",
+   "username": "",
+   "lang": "ar",
+   "jobs": true,
+   "news": true,
+   "tips": true,
+   "market": true,
+   "joined": "2026-12-28 12:29:08.61+00",
+   "status": "active",
+   "source": "kv"
+  },
   {
    "chat_id": "8772032724",
    "name": "Recruitment",
@@ -20,10 +33,10 @@
    "name": "Amr",
    "username": "",
    "lang": "ar",
-   "jobs": true,
-   "news": true,
-   "tips": true,
-   "market": true,
+   "jobs": false,
+   "news": false,
+   "tips": false,
+   "market": false,
    "joined": "2026-12-28 12:21:25.516+00",
    "status": "active",
    "source": "kv"
@@ -43,7 +56,7 @@
   },
   {
    "chat_id": "464712728",
-   "name": "Ahmed Elbahnasy",
+   "name": "Ahmed",
    "username": "Ahmd_Albhnsy",
    "lang": "both",
    "jobs": true,
@@ -56,7 +69,7 @@
   },
   {
    "chat_id": "5044276554",
-   "name": "Angy Hassan",
+   "name": "Angy",
    "username": "",
    "lang": "both",
    "jobs": true,
@@ -69,7 +82,7 @@
   },
   {
    "chat_id": "1474485145",
-   "name": "Hany Mahana",
+   "name": "Hany",
    "username": "",
    "lang": "en",
    "jobs": false,
@@ -316,8 +329,8 @@
   },
   {
    "chat_id": "8772185533",
-   "name": "Egypt Hospitality",
-   "username": "egypthospitality",
+   "name": "",
+   "username": "",
    "lang": "both",
    "jobs": true,
    "news": true,
@@ -329,10 +342,10 @@
   },
   {
    "chat_id": "1202909120",
-   "name": "Ay El",
-   "username": "Elgeniusss",
+   "name": "",
+   "username": "",
    "lang": "both",
-   "jobs": false,
+   "jobs": true,
    "news": true,
    "tips": true,
    "market": true,
