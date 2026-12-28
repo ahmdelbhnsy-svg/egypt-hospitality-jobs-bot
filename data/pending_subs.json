@@ -80,10 +80,11 @@
   "active": true,
   "first_name": "Amr",
   "chat_id": "1269135414",
-  "updated_at": "2026-12-28T12:21:41.526Z",
+  "updated_at": "2026-12-28T12:21:43.591Z",
   "parked": true,
   "lang": "ar",
   "tips_on": false,
-  "market_on": false
+  "market_on": false,
+  "welcomed": true
  }
 ]
