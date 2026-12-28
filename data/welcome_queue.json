@@ -1,19 +1,6 @@
 {
  "queue": [
   {
-   "chat_id": "999999995",
-   "lang": "both",
-   "jobs_on": true,
-   "news_on": true,
-   "kinds": [
-    "close"
-   ],
-   "due": [
-    "2026-12-28T10:52:32.000Z"
-   ],
-   "i": 0
-  },
-  {
    "chat_id": "8772185533",
    "lang": "both",
    "jobs_on": true,
@@ -33,5 +20,7 @@
    "i": 0
   }
  ],
- "pacing": {}
+ "pacing": {
+  "999999995": "2026-12-28T11:23:26.208Z"
+ }
 }
