@@ -24,5 +24,14 @@
   "active": true,
   "welcomed": true,
   "updated_at": "2026-12-28T10:56:59.057Z"
+ },
+ {
+  "jobs_on": true,
+  "news_on": true,
+  "subscribed_at": "2026-12-28T10:57:00.254Z",
+  "active": true,
+  "first_name": "L",
+  "chat_id": "999999995",
+  "updated_at": "2026-12-28T10:57:00.254Z"
  }
 ]
