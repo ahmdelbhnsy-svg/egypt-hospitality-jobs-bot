@@ -290,12 +290,102 @@ const pickN = (obj, lang, n) => {
 };
 const key = (chatId) => "sub:" + chatId;
 
+// ---- Neon Postgres: the durable subscriber store -------------------------
+// Neon answers SQL over plain HTTP, so a Worker needs no driver: one POST per
+// query. KV stays in front for speed, and the repo queue stays behind for the
+// case where both are unreachable.
+const NEON_COLS = "chat_id,name,username,lang,jobs,news,tips,market,active,joined_at,source";
+
+function neonHost(env) {
+  const dsn = env.NEON_URL;
+  if (!dsn) return null;
+  const m = /@([^/]+)\//.exec(dsn);
+  return m ? m[1] : null;
+}
+
+async function neonSql(env, query, params) {
+  const host = neonHost(env);
+  if (!host) return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch("https://" + host + "/sql", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "Neon-Connection-String": env.NEON_URL,
+        "Neon-Raw-Text-Output": "true",
+      },
+      body: JSON.stringify({ query, params: params || [] }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) {
+      console.warn("neon " + res.status + " " + (await res.text()).slice(0, 160));
+      return null;
+    }
+    return await res.json();
+  } catch (e) {
+    console.warn("neon failed: " + String((e && e.message) || e));
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const neonTrue = (v) => v === true || v === "t" || v === "true";
+
+function rowToSub(r) {
+  return {
+    chat_id: String(r.chat_id),
+    first_name: r.name || "",
+    username: r.username || "",
+    lang: r.lang || "both",
+    jobs_on: neonTrue(r.jobs), news_on: neonTrue(r.news),
+    tips_on: neonTrue(r.tips), market_on: neonTrue(r.market),
+    active: neonTrue(r.active),
+    subscribed_at: r.joined_at || "",
+    source: r.source || "",
+  };
+}
+
+async function neonGetSub(env, chatId) {
+  const out = await neonSql(env, "select " + NEON_COLS + " from subs where chat_id = $1",
+    [String(chatId)]);
+  return out && out.rows && out.rows[0] ? rowToSub(out.rows[0]) : null;
+}
+
+async function neonAllSubs(env) {
+  const out = await neonSql(env, "select " + NEON_COLS + " from subs");
+  if (!out || !out.rows) return null;
+  return out.rows.map(rowToSub);
+}
+
+async function neonPutSub(env, sub) {
+  const out = await neonSql(env,
+    "insert into subs (chat_id,name,username,lang,jobs,news,tips,market,active,joined_at,source,updated_at) " +
+    "values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now()) " +
+    "on conflict (chat_id) do update set name=excluded.name, username=excluded.username, lang=excluded.lang, " +
+    "jobs=excluded.jobs, news=excluded.news, tips=excluded.tips, market=excluded.market, active=excluded.active, " +
+    "joined_at=coalesce(subs.joined_at, excluded.joined_at), updated_at=now()",
+    [String(sub.chat_id), sub.first_name || null, sub.username || null, sub.lang || "both",
+     sub.jobs_on !== false, sub.news_on !== false, sub.tips_on !== false, sub.market_on !== false,
+     sub.active !== false, sub.subscribed_at || null, sub.parked ? "parked" : "kv"]);
+  return Boolean(out && out.command);
+}
+
+async function neonDeleteSub(env, chatId) {
+  const out = await neonSql(env, "delete from subs where chat_id = $1", [String(chatId)]);
+  return Boolean(out && out.command);
+}
+
 async function getSub(env, chatId) {
   // KV first. When KV refused the write, the person's real record is the parked
   // row in the repo, and reading only KV would show them defaults and then park
   // those defaults over their actual choices.
   const raw = await env.SUBS.get(key(chatId)).catch(() => null);
   if (raw) { try { return JSON.parse(raw); } catch (e) { /* fall through */ } }
+  const neon = await neonGetSub(env, chatId).catch(() => null);
+  if (neon) return neon;
   const parked = await getParked(env, chatId);
   if (parked) return { ...parked, parked: true };
   return null;
@@ -306,7 +396,14 @@ async function putSub(env, chatId, sub) {
   sub.updated_at = new Date().toISOString();
   try {
     await kvPut(env, key(chatId), JSON.stringify(sub), { essential: true });
+    // KV took it, so the durable copy rides behind the reply instead of in
+    // front of it.
+    const mirror = neonPutSub(env, sub).catch(() => false);
+    if (REQ_CTX) REQ_CTX.waitUntil(mirror); else await mirror;
   } catch (e) {
+    // KV refused. Neon is the real store now, so write there before parking.
+    const saved = await neonPutSub(env, sub).catch(() => false);
+    if (saved) return sub;
     // A refused write must never cost the person their reply: park the record
     // in the repo and let the crawler replay it once KV accepts writes again.
     // The parking goes out behind the reply, never in front of it.
@@ -348,9 +445,18 @@ async function parkedSubs(env) {
 }
 
 async function allSubs(env) {
+  // Neon holds the list; KV is the fast copy in front of it and the repo queue
+  // catches anyone whose record never reached either.
+  const neon = await neonAllSubs(env).catch(() => null);
   const kv = await listSubs(env);
-  const seen = new Set(kv.map((r) => String(r.chat_id)));
-  const out = kv.slice();
+  const seen = new Set((neon || []).map((r) => String(r.chat_id)));
+  const out = (neon || []).slice();
+  for (const row of kv) {
+    const id = String(row.chat_id);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push({ ...row, chat_id: id });
+  }
   for (const row of await parkedSubs(env)) {
     const id = String(row.chat_id);
     if (seen.has(id)) continue;
@@ -364,6 +470,7 @@ async function allSubs(env) {
 
 async function deleteSub(env, chatId) {
   try { await env.SUBS.delete(key(chatId)); } catch (e) { /* a missing record is already gone */ }
+  await neonDeleteSub(env, chatId).catch(() => false);
 }
 
 async function countSubs(env) {
@@ -1818,11 +1925,13 @@ export default {
         return new Response("forbidden", { status: 403 });
       }
       const pausedAt = await env.SUBS.get("admin:paused");
+      const neon = await neonSql(env, "select count(*) as n from subs");
       const contact = await env.SUBS.get("admin:contact_block");
       return Response.json({
         paused: Boolean(pausedAt),
         paused_at: pausedAt || null,
         contact_block: contact !== "off",
+        neon: neon && neon.rows && neon.rows[0] ? Number(neon.rows[0].n) : null,
       });
     }
 
@@ -1877,12 +1986,23 @@ export default {
       }
       const sub = await request.json().catch(() => null);
       if (!sub || !sub.chat_id) return new Response("bad", { status: 400 });
+      // Neon is the durable store: a replay that reaches it has landed, even
+      // while KV is still refusing writes.
+      const neonOk = await neonPutSub(env, {
+        chat_id: String(sub.chat_id), first_name: sub.first_name || "", username: sub.username || "",
+        lang: sub.lang || "both", jobs_on: sub.jobs_on !== false, news_on: sub.news_on !== false,
+        tips_on: sub.tips_on !== false, market_on: sub.market_on !== false,
+        active: sub.active !== false, subscribed_at: sub.subscribed_at || "",
+      }).catch(() => false);
+      let kvOk = false;
       try {
         await kvPut(env, key(sub.chat_id), JSON.stringify(sub), { essential: true });
-      } catch (e) {
-        return Response.json({ ok: false, reason: "kv refused" }, { status: 503 });
+        kvOk = true;
+      } catch (e) { /* Neon already holds it */ }
+      if (!neonOk && !kvOk) {
+        return Response.json({ ok: false, reason: "both stores refused" }, { status: 503 });
       }
-      return Response.json({ ok: true, chat_id: String(sub.chat_id) });
+      return Response.json({ ok: true, chat_id: String(sub.chat_id), neon: neonOk, kv: kvOk });
     }
     if (url.pathname === "/migrate" && request.method === "POST") {
       // One-off: copy every subscriber out of KV into D1. Idempotent, so running
