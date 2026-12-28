@@ -325,12 +325,17 @@ async function deleteSub(env, chatId) {
 }
 
 async function countSubs(env) {
-  // One list call, no per-record reads: this sits in the reply path of /start.
+  // Counts people, not keys: a record with active:false is someone who stopped.
   let total = 0;
   let cursor;
   do {
     const page = await env.SUBS.list({ cursor, limit: 1000 });
-    for (const k of page.keys) if (k.name.startsWith("sub:")) total += 1;
+    for (const k of page.keys) {
+      if (!k.name.startsWith("sub:")) continue;
+      const raw = await env.SUBS.get(k.name);
+      if (!raw) continue;
+      try { if (JSON.parse(raw).active !== false) total += 1; } catch (e) { /* torn record */ }
+    }
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
   return total;
@@ -1801,6 +1806,11 @@ export default {
       await handleUpdate(env, update, ctx);
     } catch (err) {
       markTiming(labelFor(update), tStart, { failed: String((err && err.message) || err) });
+      const alert = tg(env, "sendMessage", {
+        chat_id: ADMIN_CHAT_ID,
+        text: "\u26A0\uFE0F " + labelFor(update) + " failed: " + String((err && err.message) || err).slice(0, 300),
+      });
+      if (ctx) ctx.waitUntil(alert); else await alert;
       return new Response("error", { status: 500 });
     }
     markTiming(labelFor(update), tStart, { handled: tHandled - tStart });
