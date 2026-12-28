@@ -799,10 +799,53 @@ const contactKeyboard = () => ({
   one_time_keyboard: true,
 });
 const fbKey = (chatId) => "fb:state:" + chatId;
+// Where a feedback conversation has got to. KV first; when KV refuses writes the
+// state lives in the repo instead, so a complaint typed after a refused write is
+// still read as a complaint instead of being answered with the help line.
 async function fbState(env, chatId) {
-  const raw = await env.SUBS.get(fbKey(chatId));
-  if (!raw) return null;
-  try { return JSON.parse(raw); } catch (e) { return null; }
+  const raw = await env.SUBS.get(fbKey(chatId)).catch(() => null);
+  if (raw) { try { return JSON.parse(raw); } catch (e) { /* fall through */ } }
+  const parked = await readParkedFb(env);
+  return parked[String(chatId)] || null;
+}
+
+const FB_PARKED_PATH = "data/pending_fb.json";
+
+async function readParkedFb(env) {
+  try {
+    const res = await githubFile(env, "GET", null, FB_PARKED_PATH);
+    if (!res.ok) return {};
+    const data = await res.json();
+    const parsed = JSON.parse(decodeURIComponent(escape(atob((data.content || "").replace(/\n/g, ""))))) || {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch (e) { return {}; }
+}
+
+async function writeParkedFb(env, all) {
+  try {
+    let sha = null;
+    const cur = await githubFile(env, "GET", null, FB_PARKED_PATH);
+    if (cur.ok) { const d = await cur.json(); sha = d.sha; }
+    const put = await githubFile(env, "PUT", {
+      message: "parked feedback state",
+      content: btoa(unescape(encodeURIComponent(JSON.stringify(all, null, 1)))),
+      ...(sha ? { sha } : {}),
+    }, FB_PARKED_PATH);
+    return put.ok;
+  } catch (e) { return false; }
+}
+
+async function parkFbState(env, chatId, st) {
+  const all = await readParkedFb(env);
+  all[String(chatId)] = st;
+  return writeParkedFb(env, all);
+}
+
+async function clearParkedFb(env, chatId) {
+  const all = await readParkedFb(env);
+  if (!(String(chatId) in all)) return true;
+  delete all[String(chatId)];
+  return writeParkedFb(env, all);
 }
 function cairoStamp(date) {
   return new Intl.DateTimeFormat("en-GB", {
@@ -972,13 +1015,53 @@ async function findText(env, keyword) {
   return lines.join("\n");
 }
 
+const DRAFTS_PATH = "data/pending_drafts.json";
+
+async function readParkedDrafts(env) {
+  try {
+    const res = await githubFile(env, "GET", null, DRAFTS_PATH);
+    if (!res.ok) return {};
+    const data = await res.json();
+    const parsed = JSON.parse(decodeURIComponent(escape(atob((data.content || "").replace(/\n/g, ""))))) || {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch (e) { return {}; }
+}
+
+async function writeParkedDrafts(env, all) {
+  try {
+    let sha = null;
+    const cur = await githubFile(env, "GET", null, DRAFTS_PATH);
+    if (cur.ok) { const d = await cur.json(); sha = d.sha; }
+    const put = await githubFile(env, "PUT", {
+      message: "parked drafts",
+      content: btoa(unescape(encodeURIComponent(JSON.stringify(all, null, 1)))),
+      ...(sha ? { sha } : {}),
+    }, DRAFTS_PATH);
+    return put.ok;
+  } catch (e) { return false; }
+}
+
+async function parkDraft(env, id, text) {
+  const all = await readParkedDrafts(env);
+  all[id] = text;
+  return writeParkedDrafts(env, all);
+}
+
+async function dropParkedDraft(env, id) {
+  const all = await readParkedDrafts(env);
+  if (!(id in all)) return true;
+  delete all[id];
+  return writeParkedDrafts(env, all);
+}
+
 async function postDraft(env, chatId, text) {
   if (!text) {
     await sendCard(env, chatId, "banner-info", "Usage: /post followed by the text to publish.", null);
     return;
   }
   const id = Math.random().toString(36).slice(2, 10);
-  await env.SUBS.put("draft:" + id, text, { expirationTtl: 3600 });
+  const kept = await kvPut(env, "draft:" + id, text, { put: { expirationTtl: 3600 } });
+  if (!kept) await parkDraft(env, id, text);
   await tg(env, "sendMessage", {
     chat_id: chatId,
     text: "📝 <b>Preview</b>\n\n" + text + "\n\n<i>Nothing is published until you tap Publish.</i>",
@@ -1173,6 +1256,7 @@ async function deliverFeedback(env, msg, st, lang) {
   for (const owner of ADMIN_IDS) await sendCard(env, owner, "banner-feedback", body, null);
   await sendCard(env, chatId, "banner-thanks", FB.thanks.ar + "\n\n" + FB.thanks.en, { remove_keyboard: true });
   try { await env.SUBS.delete(fbKey(chatId)); } catch (e) { /* the state expires on its own */ }
+  await clearParkedFb(env, chatId);
 }
 
 async function handleUpdate(env, update, ctx) {
@@ -1215,15 +1299,22 @@ async function handleUpdate(env, update, ctx) {
     if (data.startsWith("fbt:")) {
       const type = data.slice(4);
       if (!FB_TYPES[type]) return;
-      await kvPut(env, fbKey(chatId), JSON.stringify({ type, at: new Date().toISOString() }),
+      const st = { type, at: new Date().toISOString() };
+      const kept = await kvPut(env, fbKey(chatId), JSON.stringify(st),
         { put: { expirationTtl: 60 * 60 * 24 } });
+      if (!kept) await parkFbState(env, chatId, st);
       await sendCard(env, chatId, "banner-feedback", FB.ask.ar + "\n\n" + FB.ask.en, contactKeyboard());
       return;
     }
     if (data.startsWith("c:")) {
       if (!isAdmin(chatId)) return;
-      const was = (await env.SUBS.get("admin:contact_block")) !== "off";
-      await env.SUBS.put("admin:contact_block", was ? "off" : "on");
+      const was = (await env.SUBS.get("admin:contact_block").catch(() => null)) !== "off";
+      const saved = await kvPut(env, "admin:contact_block", was ? "off" : "on");
+      if (!saved) {
+        await sendCard(env, chatId, "banner-info",
+          "\u26A0\uFE0F KV refused the write, so the contact block stayed as it was. Try again after 02:00.", null);
+        return;
+      }
       const nowOn = !was;
       const markup = settingsKeyboard(sub);
       markup.inline_keyboard.push([
@@ -1243,18 +1334,21 @@ async function handleUpdate(env, update, ctx) {
     if (data.startsWith("pd:")) {
       if (!isAdmin(chatId)) return;
       const parts = data.split(":");
-      const draft = await env.SUBS.get("draft:" + parts[2]);
+      let draft = await env.SUBS.get("draft:" + parts[2]).catch(() => null);
+      if (!draft) draft = (await readParkedDrafts(env))[parts[2]] || null;
       if (!draft) {
         await tg(env, "editMessageText", { chat_id: chatId, message_id: q.message.message_id, text: "⌛ That draft expired. Send /post again." });
         return;
       }
       if (parts[1] === "n") {
-        await env.SUBS.delete("draft:" + parts[2]);
+        try { await env.SUBS.delete("draft:" + parts[2]); } catch (e) { /* gone is gone */ }
+        await dropParkedDraft(env, parts[2]);
         await tg(env, "editMessageText", { chat_id: chatId, message_id: q.message.message_id, text: "✖️ Cancelled. Nothing was published." });
         return;
       }
       const sent = await tg(env, "sendMessage", { chat_id: CHANNEL_ID, text: draft, parse_mode: "HTML" });
-      await env.SUBS.delete("draft:" + parts[2]);
+      try { await env.SUBS.delete("draft:" + parts[2]); } catch (e) { /* the TTL clears it */ }
+      await dropParkedDraft(env, parts[2]);
       const msgId = sent && sent.result && sent.result.message_id;
       await tg(env, "editMessageText", {
         chat_id: chatId,
