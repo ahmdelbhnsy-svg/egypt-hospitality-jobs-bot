@@ -54,13 +54,13 @@
   "welcomed": true
  },
  {
-  "jobs_on": true,
+  "jobs_on": false,
   "news_on": true,
   "subscribed_at": "2026-12-28T11:35:53.246Z",
   "active": true,
   "first_name": "Angy",
   "chat_id": "5044276554",
-  "updated_at": "2026-12-28T11:35:59.307Z",
+  "updated_at": "2026-12-28T11:36:06.457Z",
   "lang": "ar"
  }
 ]
