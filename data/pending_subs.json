@@ -1,15 +1,5 @@
 [
  {
-  "chat_id": "8772032724",
-  "jobs_on": false,
-  "news_on": false,
-  "lang": null,
-  "active": true,
-  "tips_on": false,
-  "market_on": false,
-  "updated_at": "2026-12-28T11:00:19.510Z"
- },
- {
   "jobs_on": false,
   "news_on": false,
   "subscribed_at": "2026-12-28T11:31:31.211Z",
@@ -70,6 +60,17 @@
   "lang": null,
   "active": true,
   "updated_at": "2026-12-28T12:13:21.153Z",
+  "parked": true
+ },
+ {
+  "chat_id": "8772032724",
+  "jobs_on": true,
+  "news_on": false,
+  "lang": null,
+  "active": true,
+  "tips_on": false,
+  "market_on": false,
+  "updated_at": "2026-12-28T12:14:19.195Z",
   "parked": true
  }
 ]
