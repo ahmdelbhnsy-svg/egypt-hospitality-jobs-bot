@@ -21,9 +21,9 @@
  {
   "chat_id": "8772032724",
   "jobs_on": true,
-  "news_on": true,
-  "lang": "both",
+  "news_on": false,
+  "lang": null,
   "active": true,
-  "updated_at": "2026-12-28T11:00:00.301Z"
+  "updated_at": "2026-12-28T11:00:11.572Z"
  }
 ]
