@@ -1918,5 +1918,25 @@
   "first_seen": "2026-12-28T19:51:15+00:00",
   "broadcast_at": null,
   "channel_at": null
+ },
+ "9f851e7ab7472e937601": {
+  "uid": "9f851e7ab7472e937601",
+  "kind": "jobs",
+  "source": "accor",
+  "external_id": "jid-121804",
+  "title": "Room Attendant",
+  "title_ar": null,
+  "title_en": null,
+  "employer": "Fairmont Nile City",
+  "city": "Cairo",
+  "url": "https://careers.accor.com/global/en/job/room-attendant-in-fairmont-nile-city-cairo-egypt-jid-121804",
+  "posted_at": "2026-12-28T17:19:48+00:00",
+  "employment_type": "Full-Time",
+  "summary": null,
+  "source_label": null,
+  "fingerprint": "b1e1d8a5d373d4f1199c",
+  "first_seen": "2026-12-28T22:36:12+00:00",
+  "broadcast_at": null,
+  "channel_at": null
  }
 }
