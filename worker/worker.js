@@ -1015,6 +1015,18 @@ async function clearMenu(env, chatId) {
 
 // ------------------------------------------------------------ admin views ---
 const CHANNEL_ID = "-1001950257452";
+// The pinned welcome: "the jobs reach you in a DM, open the bot".
+const PIN_MESSAGE_ID = 368;
+
+async function keepPinned(env) {
+  const chat = await tg(env, "getChat", { chat_id: CHANNEL_ID });
+  const pinned = chat && chat.ok && chat.result && chat.result.pinned_message;
+  if (pinned && Number(pinned.message_id) === PIN_MESSAGE_ID) return "ok";
+  const res = await tg(env, "pinChatMessage", {
+    chat_id: CHANNEL_ID, message_id: PIN_MESSAGE_ID, disable_notification: true,
+  });
+  return res && res.ok ? "repinned" : "failed";
+}
 const CHANNEL_HANDLE = "EgyptHospitality1";
 const REPO = "ahmdelbhnsy-svg/egypt-hospitality-jobs-bot";
 
@@ -1822,6 +1834,9 @@ export default {
     // The per-minute wake exists for the welcome queue alone; only the
     // five-minute one starts a crawl.
     if (cron.indexOf("* * * * *") === 0) return;
+    // The welcome post that sends people to the bot has to stay on top: if
+    // someone unpins it, the next five-minute pass puts it back.
+    ctx.waitUntil(keepPinned(env).catch(() => "failed"));
     ctx.waitUntil(startCrawlRun(env));
   },
   async fetch(request, env, ctx) {

@@ -183,12 +183,22 @@ def contact_line():
     return "\u2709\ufe0f %s" % CONTACT_EMAIL
 
 
-def contact_keyboard():
+BOT_URL = "https://t.me/egypthospitality_bot"
+BOT_BUTTON = {"text": "\U0001F916 \u0627\u0641\u062a\u062d \u0627\u0644\u0628\u0648\u062a / Open the bot",
+              "url": BOT_URL}
+
+
+def contact_keyboard(bot_button=False):
     """Two boxes at the end of a post: the email as a copy button, then WhatsApp.
-    Stacked, because the address is long and would be cut short side by side."""
+    Stacked, because the address is long and would be cut short side by side.
+    On a channel post the bot gets its own row: anyone reading the channel has
+    to be able to reach the bot from the post itself."""
     copy = {"text": "\u2709\ufe0f %s" % CONTACT_EMAIL,
             "copy_text": {"text": CONTACT_EMAIL}}
-    return {"inline_keyboard": [[copy], [dict(CONTACT_BUTTON)]]}
+    rows = [[copy], [dict(CONTACT_BUTTON)]]
+    if bot_button:
+        rows.append([dict(BOT_BUTTON)])
+    return {"inline_keyboard": rows}
 
 
 def news_hashtags():

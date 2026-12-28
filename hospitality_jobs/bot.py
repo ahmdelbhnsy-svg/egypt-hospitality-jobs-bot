@@ -920,6 +920,26 @@ def tip_reserved_slot(store):
     return 1 if now.hour < TIP_HOUR else 0
 
 
+BOT_LINE_LONG = ("\n\n\U0001F4E5 \u0627\u0644\u0648\u0638\u0627\u064a\u0641 \u062a\u0648\u0635\u0644\u0643 \u0641\u064a \u0627\u0644\u062e\u0627\u0635 \u2014 \u0627\u0634\u062a\u0631\u0643 \u0641\u064a \u0627\u0644\u0628\u0648\u062a\n"
+                "Jobs straight to your DMs \u2014 join the bot\n"
+                "https://t.me/egypthospitality_bot")
+BOT_LINE_SHORT = ("\n\n\U0001F4E5 \u0627\u0644\u0648\u0638\u0627\u064a\u0641 \u0641\u064a \u0627\u0644\u062e\u0627\u0635: "
+                  "https://t.me/egypthospitality_bot")
+
+
+def with_bot_line(text):
+    """Every channel post tells the reader how to get the same jobs in a DM.
+
+    The long form is two lines and a link; when a post is close to the caption
+    limit the short form is used instead, so the post keeps its card rather than
+    turning into a bare text message.
+    """
+    for line in (BOT_LINE_LONG, BOT_LINE_SHORT):
+        if len(text) + len(line) <= CARD_CAPTION_LIMIT:
+            return text + line
+    return text
+
+
 def dm_post(bot, store, config, kind, item, uid, renderer, contact):
     """Send one channel post to every subscriber who wants that kind.
 
@@ -1002,10 +1022,10 @@ def post_channel(bot, store, config, kind, limit, renderer):
         log("DRY-RUN channel %s: would post %s" % (kind, chosen[0].get("title")))
         return 0
     contact = store.get_state("contact_block") != "off"
-    markup = render.contact_keyboard() if contact else None
+    markup = render.contact_keyboard(bot_button=True) if contact else None
     posted = []
     for item in chosen:
-        text = renderer(item, "both", contact=contact)
+        text = with_bot_line(renderer(item, "both", contact=contact))
         # Switch `cards` in state, default off: the owner has not signed the
         # design off yet, so the merged code changes nothing until it is turned on.
         use_card = (kind in CARD_KINDS and store.get_state("cards") == "on"
@@ -1200,8 +1220,8 @@ def post_tip(bot, store, config):
         log("DRY-RUN tip: %s" % item.get("title_en"))
         return 0
     contact = store.get_state("contact_block") != "off"
-    markup = render.contact_keyboard() if contact else None
-    tip_text = render.render_tip(item, "both", contact=contact)
+    markup = render.contact_keyboard(bot_button=True) if contact else None
+    tip_text = with_bot_line(render.render_tip(item, "both", contact=contact))
     try:
         sent = None
         if (store.get_state("cards") == "on" and len(tip_text) <= CARD_CAPTION_LIMIT):
@@ -1281,7 +1301,7 @@ def run_plan(bot, store, config):
             entry["done"] = True
             continue
         contact = store.get_state("contact_block") != "off"
-        markup = render.contact_keyboard() if contact else None
+        markup = render.contact_keyboard(bot_button=True) if contact else None
         if kind == "tips":
             path = os.path.join(getattr(store, "path", "data"), "content_bank.json")
             try:
@@ -1320,6 +1340,7 @@ def run_plan(bot, store, config):
             out_kind = kind
             uid = item.get("uid")
             used.add(uid)
+        text = with_bot_line(text)
         note = (entry.get("note") or "").strip()
         if note:
             text = "%s\n\n%s" % (text, note)
