@@ -59,6 +59,11 @@ TIP_MIN_JOBS_WAITING = 4
 # caption at 1024 characters and a job post is around 435, so the card carries
 # the whole post and its buttons in one message.
 CARD_CAPTION_LIMIT = 1024
+# One band colour per message type: same card, same type system, colour is the
+# only difference. The owner picked these four on 28 December.
+TYPE_BANDS = {"jobs": "#8C1D18", "news": "#1B2F4E", "tips": "#14402F",
+              "market": "#3B1C36"}
+CARD_KINDS = ("jobs", "news", "tips")
 CARD_TIMEOUT_SECONDS = 180
 DEPT_HEAD_RE = re.compile(
     r"\b(director|head|chief|general manager|gm|vp|vice president|"
@@ -467,23 +472,77 @@ def card_date(value):
         return datetime.now(ZoneInfo("Africa/Cairo")).strftime("%-d %b %Y")
 
 
-def render_card(item, out_dir):
-    """Render the brand card for one job and return the PNG path."""
+def render_card(item, out_dir, kind="jobs"):
+    """Render the brand card for one item and return the PNG path.
+
+    Every type shares the layout; only the band colour and the three labels
+    change, so a card is recognisable by type at a glance.
+    """
     from .arabic import city_ar
-    role = (item.get("title_en") or item.get("title") or "").strip()
-    hotel = (item.get("employer") or item.get("source_label") or "").strip()
-    city = (item.get("city") or "").strip()
     out = os.path.join(out_dir, "card.png")
+    city = (item.get("city") or "").strip()
     command = [sys.executable, os.path.join(BRAND_DIR, "make_card.py"),
-               "--role", role or "Hospitality role",
-               "--hotel", hotel or "Egypt Hospitality",
+               "--posted", card_date(item.get("posted_at")),
+               "--band", TYPE_BANDS.get(kind, TYPE_BANDS["jobs"]),
                "--city", city or "Egypt",
                "--city-ar", city_ar(city) or "مصر",
-               "--posted", card_date(item.get("posted_at")),
                "--out", out]
+    if kind == "news":
+        command += ["--role", (item.get("title_en") or item.get("title") or "Hospitality news").strip(),
+                    "--hotel", (item.get("source_label") or "Egypt Hospitality").strip(),
+                    "--eyebrow", "Hospitality news · Egypt",
+                    "--city-line", "EGYPT · DAILY",
+                    "--employment-type", "News",
+                    "--cta", "Read the story",
+                    "--ar-eyebrow", "أخبار الضيافة",
+                    "--ar-line", "أخبار اليوم في الضيافة"]
+    elif kind == "tips":
+        command += ["--role", (item.get("title_en") or item.get("title") or "Career tip").strip(),
+                    "--hotel", "Egypt Hospitality · Careers",
+                    "--eyebrow", "Career tip · Egypt",
+                    "--city-line", "FOR CANDIDATES",
+                    "--employment-type", "Career tip",
+                    "--cta", "Read the tip",
+                    "--ar-eyebrow", "نصيحة للمتقدمين",
+                    "--ar-line", "نصيحة للمقابلة"]
+    else:
+        command += ["--role", (item.get("title_en") or item.get("title") or "Hospitality role").strip(),
+                    "--hotel", (item.get("employer") or item.get("source_label") or "Egypt Hospitality").strip(),
+                    "--eyebrow", "Now hiring · %s" % (city or "Egypt"),
+                    "--city-line", "%s · EGYPT" % (city.upper() or "EGYPT"),
+                    "--employment-type", (item.get("employment_type") or "Full-time").strip(),
+                    "--cta", "Apply on the hotel careers page",
+                    "--ar-eyebrow", "وظيفة جديدة في الضيافة",
+                    "--ar-line", "مطلوب للعمل في %s" % (city_ar(city) or "مصر")]
     subprocess.run(command, check=True, timeout=CARD_TIMEOUT_SECONDS,
                    capture_output=True)
     return out
+
+
+def remember_card(store, uid, sent):
+    """Keep the Telegram file id so subscriber DMs reuse the upload."""
+    try:
+        photos = (sent or {}).get("photo") or []
+        file_id = photos[-1].get("file_id") if photos else None
+    except (AttributeError, IndexError, TypeError):
+        file_id = None
+    if not file_id:
+        return
+    try:
+        files = json.loads(store.get_state("card_files") or "{}")
+    except ValueError:
+        files = {}
+    files[uid] = file_id
+    if len(files) > 300:
+        files = dict(list(files.items())[-300:])
+    store.set_state("card_files", json.dumps(files))
+
+
+def card_file_id(store, uid):
+    try:
+        return (json.loads(store.get_state("card_files") or "{}")).get(uid)
+    except ValueError:
+        return None
 
 
 def tip_reserved_slot(store):
@@ -538,17 +597,19 @@ def post_channel(bot, store, config, kind, limit, renderer):
         text = renderer(item, "both", contact=contact)
         # Switch `cards` in state, default off: the owner has not signed the
         # design off yet, so the merged code changes nothing until it is turned on.
-        use_card = (kind == "jobs" and store.get_state("cards") == "on"
+        use_card = (kind in CARD_KINDS and store.get_state("cards") == "on"
                     and len(text) <= CARD_CAPTION_LIMIT
-                    and (not card_day_used or is_dept_head(item)))
+                    and (not card_day_used
+                         or (kind == "jobs" and is_dept_head(item))))
         try:
             if use_card:
                 try:
                     with tempfile.TemporaryDirectory() as tmp:
-                        image = render_card(item, tmp)
+                        image = render_card(item, tmp, kind)
                         sent = bot.send_photo(config.channel, image,
                                               caption=text, reply_markup=markup)
-                    log("channel card sent (%s)" % (item.get("title") or "")[:40])
+                    remember_card(store, item["uid"], sent)
+                    log("channel %s card sent (%s)" % (kind, (item.get("title") or "")[:40]))
                     store.set_state("card_day", today)
                     card_day_used = True
                 except Exception as exc:  # a card is never worth losing the post
@@ -627,12 +688,25 @@ def broadcast_feed(bot, store, config, kind, limit, renderer):
     delivered = 0
     contact = store.get_state("contact_block") != "off"
     markup = render.contact_keyboard() if contact else None
+    # The channel already uploaded each card; DMs send the same photo by file
+    # id, so a card costs one upload however many subscribers there are.
+    photos = []
+    if store.get_state("cards") == "on" and kind in CARD_KINDS:
+        photos = [card_file_id(store, item["uid"]) for item in pending]
     for lang, chat_ids in by_lang.items():
         texts = [renderer(item, lang, contact=contact) for item in pending]
         for chat_id in chat_ids:
             try:
-                for text in texts:
-                    sent_dm = bot.send(chat_id, text, reply_markup=markup)
+                for text, file_id in zip(texts, photos or [None] * len(texts)):
+                    if file_id and len(text) <= CARD_CAPTION_LIMIT:
+                        try:
+                            sent_dm = bot.send_photo_id(chat_id, file_id, caption=text,
+                                                        reply_markup=markup)
+                        except TelegramError as exc:
+                            log("card dm failed, text instead: %s" % exc)
+                            sent_dm = bot.send(chat_id, text, reply_markup=markup)
+                    else:
+                        sent_dm = bot.send(chat_id, text, reply_markup=markup)
                     if (sent_dm or {}).get("message_id"):
                         store.set_state("last_dm_chat", str(chat_id))
                         store.set_state("last_dm_msg", str(sent_dm["message_id"]))
@@ -694,9 +768,21 @@ def post_tip(bot, store, config):
         return 0
     contact = store.get_state("contact_block") != "off"
     markup = render.contact_keyboard() if contact else None
+    tip_text = render.render_tip(item, "both", contact=contact)
     try:
-        sent = bot.send(config.channel, render.render_tip(item, "both", contact=contact),
-                        reply_markup=markup)
+        sent = None
+        if (store.get_state("cards") == "on" and len(tip_text) <= CARD_CAPTION_LIMIT):
+            try:
+                with tempfile.TemporaryDirectory() as tmp:
+                    image = render_card(item, tmp, "tips")
+                    sent = bot.send_photo(config.channel, image, caption=tip_text,
+                                          reply_markup=markup)
+                log("tip card sent (%s)" % (item.get("id") or ""))
+            except Exception as exc:  # a card is never worth losing the tip
+                log("tip card failed, sending text: %s" % exc)
+                sent = None
+        if sent is None:
+            sent = bot.send(config.channel, tip_text, reply_markup=markup)
     except TelegramError as exc:
         log("tip post failed: %s" % exc)
         return 0

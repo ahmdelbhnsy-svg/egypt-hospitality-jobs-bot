@@ -135,6 +135,16 @@ class Telegram:
                 raise TelegramError("sendPhoto -> %s" % exc)
         raise TelegramError("sendPhoto -> gave up")
 
+    def send_photo_id(self, chat_id, file_id, caption=None, reply_markup=None):
+        """Send a photo Telegram already holds, by file id: no upload."""
+        payload = {"chat_id": chat_id, "photo": file_id}
+        if caption:
+            payload["caption"] = caption
+            payload["parse_mode"] = "HTML"
+        if reply_markup:
+            payload["reply_markup"] = reply_markup
+        return self.call("sendPhoto", payload)
+
     def updates(self, offset=None, limit=50, timeout=0):
         payload = {"limit": limit, "timeout": timeout,
                    "allowed_updates": ["message", "callback_query"]}
