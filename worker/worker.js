@@ -1017,11 +1017,7 @@ async function handleUpdate(env, update, ctx) {
     }
     await env.SUBS.delete(key(chatId));
     await clearMenu(env, chatId);
-    await tg(env, "sendMessage", {
-      chat_id: chatId,
-      text: pick(TEXT.reset, sub.lang || "both"),
-      parse_mode: "HTML",
-    });
+    await sendCard(env, chatId, "banner-info", pick(TEXT.reset, sub.lang || "both"), null);
     return;
   }
   if (cmd === "/stop") {
