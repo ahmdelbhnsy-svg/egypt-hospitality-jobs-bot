@@ -101,8 +101,8 @@ function settingsKeyboard(sub) {
 const TEXT = {
   choose: "\u{1F30D} <b>اختار اللغة / Choose your language</b>\n\nهبعتلك الرسائل بأي لغة تحب. تقدر تغيّرها في أي وقت من /settings.",
   welcome: {
-    ar: (n) => "\u{1F3E8} <b>أهلاً بيك في Egypt Hospitality</b>\n\nهبعتلك وظائف الضيافة الجديدة في مصر، وأخبار القطاع، أول ما تنزل.\n\n• /settings تغيّر اللغة أو تختار وظائف بس أو أخبار بس\n• /links كل قنواتنا\n• /stop توقف الرسائل، و/start ترجع تشترك\n\nمشتركين معانا دلوقتي: <b>" + n + "</b>",
-    en: (n) => "\u{1F3E8} <b>Welcome to Egypt Hospitality</b>\n\nI will send you new hospitality jobs in Egypt and industry news as soon as they are published.\n\n• /settings to change your language, or take jobs only or news only\n• /links all our channels\n• /stop to pause, /start to join again\n\nSubscribers so far: <b>" + n + "</b>",
+    ar: (n) => "\u{1F3E8} <b>أهلاً بيك في Egypt Hospitality</b>\n\nهبعتلك وظائف الضيافة الجديدة في مصر، وأخبار القطاع، أول ما تنزل.\n\n• /settings تغيّر اللغة أو توقف أي نوع في أي وقت\n• /links كل قنواتنا عشان تتابعنا بره تليجرام\n• /stop توقف الرسائل، و/start ترجع تشترك",
+    en: (n) => "\u{1F3E8} <b>Welcome to Egypt Hospitality</b>\n\nI will send you new hospitality jobs in Egypt and industry news as soon as they are published.\n\n• /settings to change the language or pause either feed at any time\n• /links all our channels outside Telegram\n• /stop to pause, /start to join again",
   },
   settings: {
     ar: "⚙️ <b>إعداداتك</b>\nاختار اللغة، وشغّل أو اقفل اللي يوصلك.",
@@ -125,12 +125,12 @@ const TEXT = {
       (jobs && news ? "هبعتلك وظائف الضيافة الجديدة في مصر وأخبار القطاع أول ما تنزل."
         : jobs ? "هبعتلك وظائف الضيافة الجديدة في مصر أول ما تنزل."
           : "هبعتلك أخبار الضيافة والسياحة في مصر أول ما تنزل.") +
-      "\n\n• /settings تغيّر أي وقت\n• /links كل قنواتنا\n\nمشتركين معانا دلوقتي: <b>" + n + "</b>",
+      "\n\n• /settings تغيّر اللغة أو توقف أي نوع في أي وقت\n• /links كل قنواتنا عشان تتابعنا بره تليجرام",
     en: (n, jobs, news) => "\u2705 <b>All set</b>\n\n" +
       (jobs && news ? "I will send you new hospitality jobs in Egypt and industry news as soon as they are published."
         : jobs ? "I will send you new hospitality jobs in Egypt as soon as they are published."
           : "I will send you hospitality and tourism news from Egypt as soon as it is published.") +
-      "\n\n• /settings to change this at any time\n• /links all our channels\n\nSubscribers so far: <b>" + n + "</b>",
+      "\n\n• /settings to change the language or pause either feed at any time\n• /links all our channels outside Telegram",
   },
   reset: {
     ar: "تم مسح اشتراكك \u2705\nمفيش أي حاجة متسجلة عنك دلوقتي. لو عايز تبدأ من الأول ابعت /start",
