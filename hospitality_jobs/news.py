@@ -15,12 +15,16 @@ FEEDS = [
     # (source id, url, language, requires_egypt_mention)
     # Egypt first: the tourism tag of an Egyptian daily, then the Arabic
     # business dailies that carry ministry and hotel-opening news.
-    ("egyptindependent", "https://www.egyptindependent.com/tag/tourism/feed/", "en", False),
-    ("alborsa", "https://www.alborsaanews.com/feed", "ar", False),
-    ("amwalalghad", "https://www.amwalalghad.com/feed", "ar", False),
+    # Egypt Independent's tourism tag stopped updating in 2023, so Daily News
+    # Egypt takes its place; the two Arabic dailies answer on their bare host
+    # now, and the www. address only redirects.
+    ("dailynewsegypt", "https://www.dailynewsegypt.com/feed/", "en", False),
+    ("alborsa", "https://alborsaanews.com/feed", "ar", False),
+    ("amwalalghad", "https://amwalalghad.com/feed/", "ar", False),
     # Trade press, kept for hotel and tourism context, Egypt-only by filter.
     ("skift", "https://skift.com/feed/", "en", True),
     ("traveldailynews", "https://www.traveldailynews.com/feed/", "en", True),
+    ("hospitalitynet", "https://www.hospitalitynet.org/rss/news.xml", "en", True),
 ]
 
 SOURCE_LABELS = {
