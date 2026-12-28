@@ -1,14 +1,5 @@
 [
  {
-  "chat_id": "8772185533",
-  "jobs_on": true,
-  "news_on": true,
-  "lang": null,
-  "active": true,
-  "welcomed": true,
-  "updated_at": "2026-12-28T10:56:59.057Z"
- },
- {
   "chat_id": "8772032724",
   "jobs_on": false,
   "news_on": false,
@@ -32,5 +23,15 @@
   "active": true,
   "chat_id": "464712728",
   "updated_at": "2026-12-28T11:21:21.886Z"
+ },
+ {
+  "jobs_on": true,
+  "news_on": true,
+  "subscribed_at": "2026-12-28T11:23:27.200Z",
+  "active": true,
+  "username": "egypthospitality",
+  "first_name": "Egypt",
+  "chat_id": "8772185533",
+  "updated_at": "2026-12-28T11:23:27.200Z"
  }
 ]
