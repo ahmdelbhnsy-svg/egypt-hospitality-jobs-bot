@@ -867,14 +867,16 @@ async function welcomePack(env, sub) {
 // Under the welcome: the two things they just chose, on one line each language.
 function choiceLine(sub, lang) {
   const on = ["jobs", "news", "tips", "market"].filter((k) => sub[k + "_on"] !== false);
-  const name = { ar: "العربية", en: "English", both: "العربية والإنجليزية" }[sub.lang || "both"];
-  const ar = "لغتك: " + name + " · بيوصلك: " +
+  const chosen = sub.lang || "both";
+  // One line, in one language: the language the person reads.
+  if (lang === "en") {
+    const name = { ar: "Arabic", en: "English", both: "Arabic and English" }[chosen];
+    return "Language: " + name + " · You get: " +
+      (on.length ? on.map((k) => KIND_LABELS[k].en.toLowerCase()).join(", ") : "nothing switched on");
+  }
+  const name = { ar: "العربية", en: "الإنجليزية", both: "عربي وإنجليزي" }[chosen];
+  return "لغتك: " + name + " · بيوصلك: " +
     (on.length ? on.map((k) => KIND_LABELS[k].ar).join("، ") : "مفيش حاجة مفعّلة");
-  const en = "Language: " + name + " · You get: " +
-    (on.length ? on.map((k) => KIND_LABELS[k].en.toLowerCase()).join(", ") : "nothing switched on");
-  if (lang === "en") return en;
-  if (lang === "ar") return ar;
-  return ar + "\n" + en;
 }
 
 function welcomeText(sub) {
@@ -1140,12 +1142,11 @@ async function handleUpdate(env, update, ctx) {
       await putSub(env, chatId, sub);
       applyMenuSoon(env, chatId, sub.lang, isAdmin(chatId));
       const text = welcomeText(sub);
-      const markup2 = settingsKeyboard(sub);
       const edited2 = q.message && q.message.message_id
-        ? await tg(env, "editMessageText", { chat_id: chatId, message_id: q.message.message_id, text, parse_mode: "HTML", reply_markup: markup2 })
+        ? await tg(env, "editMessageText", { chat_id: chatId, message_id: q.message.message_id, text, parse_mode: "HTML", reply_markup: { inline_keyboard: [] } })
         : null;
       if (!edited2 || !edited2.ok) {
-        await tg(env, "sendMessage", { chat_id: chatId, text, parse_mode: "HTML", reply_markup: markup2 });
+        await tg(env, "sendMessage", { chat_id: chatId, text, parse_mode: "HTML" });
       }
       if (!sub.welcomed) {
         sub.welcomed = true;
@@ -1203,11 +1204,13 @@ async function handleUpdate(env, update, ctx) {
       // Done on step two: keep the four toggles as they are and send the pack.
       applyMenuSoon(env, chatId, sub.lang, isAdmin(chatId));
       const text2 = welcomeText(sub);
+      // The welcome is clean: the toggles stay on /settings, and the message this
+      // replaces loses the keyboard it was showing.
       const edited3 = q.message && q.message.message_id
-        ? await tg(env, "editMessageText", { chat_id: chatId, message_id: q.message.message_id, text: text2, parse_mode: "HTML", reply_markup: settingsKeyboard(sub) })
+        ? await tg(env, "editMessageText", { chat_id: chatId, message_id: q.message.message_id, text: text2, parse_mode: "HTML", reply_markup: { inline_keyboard: [] } })
         : null;
       if (!edited3 || !edited3.ok) {
-        await tg(env, "sendMessage", { chat_id: chatId, text: text2, parse_mode: "HTML", reply_markup: settingsKeyboard(sub) });
+        await tg(env, "sendMessage", { chat_id: chatId, text: text2, parse_mode: "HTML" });
       }
       if (!sub.welcomed) {
         sub.welcomed = true;
@@ -1272,7 +1275,7 @@ async function handleUpdate(env, update, ctx) {
     if (!sub.lang) {
       await sendCard(env, chatId, "banner-choose", TEXT.choose, langKeyboard());
     } else {
-      await sendCard(env, chatId, "banner-welcome", welcomeText(sub), settingsKeyboard(sub));
+      await sendCard(env, chatId, "banner-welcome", welcomeText(sub), null);
     }
     return;
   }
