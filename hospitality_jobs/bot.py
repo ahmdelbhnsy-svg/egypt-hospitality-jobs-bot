@@ -37,6 +37,11 @@ CHANNEL_BACKLOG_GAP_MINUTES = 90
 # New items jump the queue but still keep their distance: without this, three
 # separate runs posted three new roles within three minutes.
 CHANNEL_NEW_GAP_MINUTES = 45
+# Candidate-facing posts: one a day at most, in the evening when the day's jobs
+# are already out, and only when at least this many fresh roles are waiting so a
+# tip never takes a job's slot. The ratio is 7 jobs + 1 news + 1 tip at the cap.
+TIP_HOUR = 18
+TIP_MIN_JOBS_WAITING = 4
 MAX_ITEM_AGE_DAYS = 7
 # Hotel groups leave a role open for weeks, so a brand's own site gets a longer
 # window than news feeds and aggregators.
@@ -547,6 +552,66 @@ def broadcast_feed(bot, store, config, kind, limit, renderer):
     return len(pending)
 
 
+def post_tip(bot, store, config):
+    """One candidate-facing post a day, out of the same daily budget as jobs.
+
+    Off unless the admin switch is on: a jobs channel earns its audience, so a
+    new kind of post goes out only once someone has looked at it.
+    """
+    if not config.channel or store.get_state("tips") != "on":
+        return 0
+    if store.get_state("channel_paused"):
+        return 0
+    today, room, _backlog_room, gap = channel_budget(store)
+    if room <= 0 or store.get_state("tip_day") == today:
+        return 0
+    if gap < CHANNEL_NEW_GAP_MINUTES:
+        return 0
+    now = datetime.now(ZoneInfo("Africa/Cairo"))
+    if now.hour < TIP_HOUR:
+        return 0
+    # Never take a job's slot: only post a tip when real roles are waiting.
+    cutoff = store.get_state("channel_since") or ""
+    waiting = [i for i in store.pending_channel("jobs", limit=200)
+               if cutoff and (i.get("first_seen") or "") >= cutoff]
+    if len(waiting) < TIP_MIN_JOBS_WAITING:
+        log("tip: %d jobs waiting, under the %d needed" % (len(waiting), TIP_MIN_JOBS_WAITING))
+        return 0
+    path = os.path.join(getattr(store, "path", "data"), "content_bank.json")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            bank = json.load(handle)
+    except (OSError, ValueError) as exc:
+        log("tip: content bank unreadable: %s" % exc)
+        return 0
+    if not bank:
+        return 0
+    index = int(store.get_state("tip_index") or 0) % len(bank)
+    item = bank[index]
+    if config.dry_run or bot is None:
+        log("DRY-RUN tip: %s" % item.get("title_en"))
+        return 0
+    contact = store.get_state("contact_block") != "off"
+    markup = render.contact_keyboard() if contact else None
+    try:
+        sent = bot.send(config.channel, render.render_tip(item, "both", contact=contact),
+                        reply_markup=markup)
+    except TelegramError as exc:
+        log("tip post failed: %s" % exc)
+        return 0
+    store.set_state("tip_index", str(index + 1))
+    store.set_state("tip_day", today)
+    store.set_state("channel_day", today)
+    store.set_state("channel_count", CHANNEL_DAILY_CAP - room + 1)
+    store.set_state("channel_last_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    mid = (sent or {}).get("message_id")
+    if mid:
+        store.set_state("last_channel_msg", str(mid))
+        log("tip message id %s" % mid)
+    log("tip: posted %s (%d/%d today)" % (item.get("id"), CHANNEL_DAILY_CAP - room + 1, CHANNEL_DAILY_CAP))
+    return 1
+
+
 def broadcast(bot, store, config):
     total = 0
     if "jobs" in config.feeds:
@@ -557,6 +622,10 @@ def broadcast(bot, store, config):
         post_channel(bot, store, config, "news", MAX_NEWS_PER_RUN, render.render_news)
         total += broadcast_feed(bot, store, config, "news", MAX_NEWS_PER_RUN,
                                 render.render_news)
+    try:
+        total += post_tip(bot, store, config)
+    except Exception as exc:  # a tip is never worth failing a run for
+        log("tip: skipped (%s)" % exc)
     return total
 
 

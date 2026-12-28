@@ -388,3 +388,21 @@ HELP = {
            "/settings language and feeds\n/help this message"),
 }
 HELP["both"] = HELP["ar"] + "\n\n" + HELP["en"]
+
+def render_tip(item, lang="both", contact=True):
+    """A candidate-facing post: same house style, no apply link, same boxes."""
+    title_ar = (item.get("title_ar") or "").strip()
+    title_en = (item.get("title_en") or "").strip()
+    ar = [l.strip() for l in item.get("lines_ar") or [] if l.strip()]
+    en = [l.strip() for l in item.get("lines_en") or [] if l.strip()]
+    blocks = [
+        ("\U0001F393 %s" % (title_ar or title_en), "\U0001F393 %s" % (title_en or title_ar)),
+        (None, None),
+    ]
+    for i, line in enumerate(ar):
+        blocks.append(("\u2022 %s" % line, "\u2022 %s" % (en[i] if i < len(en) else line)))
+    for j in range(len(ar), len(en)):
+        blocks.append(("\u2022 %s" % en[j], "\u2022 %s" % en[j]))
+    blocks.append((None, None))
+    blocks.append((news_hashtags(), None))
+    return _blocks_to_text(blocks, lang)

@@ -1,0 +1,164 @@
+[
+ {
+  "id": "cv-order",
+  "kind": "cv",
+  "title_ar": "الـ CV بتاع وظايف الفنادق: أول حاجة المدير بيبص عليها",
+  "title_en": "Hotel CVs: what a hiring manager reads first",
+  "lines_ar": [
+   "أول ٦ سطور هي اللي بتتقرا: الوظيفة اللي بتقدم عليها، عدد سنين الخبرة، والفنادق اللي اشتغلت فيها بالاسم.",
+   "حط الاسم بالكامل، رقم موبايل شغال، وسنة الميلاد. صورة واحدة واضحة وبس.",
+   "اكتب كل شغلانة كده: اسم الفندق — الوظيفة — من شهر/سنة لشهر/سنة — أهم حاجة عملتها."
+  ],
+  "lines_en": [
+   "The first six lines get read: the role you want, your years of experience, and the hotels by name.",
+   "Full name, a working phone number, and your year of birth. One clear photo, nothing more.",
+   "Write each job as: hotel name, role, month/year to month/year, the one thing you owned."
+  ]
+ },
+ {
+  "id": "cv-photo",
+  "kind": "cv",
+  "title_ar": "الصورة في الـ CV الفندقي: اللي بيفرق فعلاً",
+  "title_en": "The photo on a hotel CV: what actually matters",
+  "lines_ar": [
+   "قميص أبيض أو بولو غامق، خلفية سادة، وإضاءة قدامك مش من ورا.",
+   "متبعتش سيلفي ولا صورة من فرح. لو مفيش صورة مناسبة، صوّر واحدة بالفون على حيطة فاتحة.",
+   "نفس الصورة تتستخدم في اللينكد إن وفي الطلب، عشان يفتكرك."
+  ],
+  "lines_en": [
+   "White shirt or dark polo, plain wall, light on your face not behind you.",
+   "No selfies, no wedding photos. If you have nothing suitable, take one on a phone against a light wall.",
+   "Use the same photo on LinkedIn and in the application so they remember you."
+  ]
+ },
+ {
+  "id": "interview-three",
+  "kind": "interview",
+  "title_ar": "٣ أسئلة بتتسأل في كل مقابلة فندقية في مصر",
+  "title_en": "Three questions every Egyptian hotel interview asks",
+  "lines_ar": [
+   "ليه عايز تشتغل معانا؟ الإجابة القوية بتذكر اسم الفندق وحاجة محددة فيه، مش \"لأني بحب الضيافة\".",
+   "احكيلي موقف زعل فيه جيست — عملت إيه؟ جهّز موقف حقيقي من شغلك، بالتفاصيل والنتيجة.",
+   "انت بتشتغل شيفتات ليلية؟ جاوب بصراحة، ده سؤال فلترة مش سؤال معرفة."
+  ],
+  "lines_en": [
+   "Why us? A strong answer names this hotel and something specific about it, not \"I love hospitality\".",
+   "Tell me about an angry guest. Prepare one real story from your work with the detail and the outcome.",
+   "Can you work nights? Answer honestly; this is a screening question, not a knowledge one."
+  ]
+ },
+ {
+  "id": "interview-english",
+  "kind": "interview",
+  "title_ar": "الإنجليزي المطلوب فعلاً للوظايف الفندقية",
+  "title_en": "How much English hotel jobs really need",
+  "lines_ar": [
+   "الاستقبال والضيافة محتاجين إنجليزي محادثة: تعرف تسأل وتفهم رد، مش قواعد.",
+   "البيتkeeping والمطبخ والتشغيل: كلمات المهنة أهم من المحادثة الكاملة.",
+   "لو الإنجليزي ضعيف، قولها في المقابلة وقول إنك بتاخد كورس. الأفضل من إنك تتوه في أول جيست أجنبي."
+  ],
+  "lines_en": [
+   "Front office needs conversational English: you can ask and understand the reply, not grammar.",
+   "Housekeeping, kitchen and operations need trade words more than full conversation.",
+   "If your English is weak, say so and say you are studying. That beats freezing with the first foreign guest."
+  ]
+ },
+ {
+  "id": "cover-note",
+  "kind": "cover",
+  "title_ar": "رسالة قصيرة على واتساب بتخلي الطلب يتقرا",
+  "title_en": "A short WhatsApp note that gets your application read",
+  "lines_ar": [
+   "٤ سطور: الوظيفة والكود، سنين خبرتك وفين، جملة واحدة عن أقرب إنجاز، ولينك الـ CV.",
+   "ابعت الـ CV PDF باسم واضح: الاسم — الوظيفة. مش \"CV.pdf\" ولا \"scan1\".",
+   "لو بعت على واتساب، ابعت قبل الظهر في يوم عمل. الردود بتتأخر بعد كده."
+  ],
+  "lines_en": [
+   "Four lines: the role and its reference, your years and where, one line on your closest win, the CV link.",
+   "Send the CV as a PDF named Name-Role. Not \"CV.pdf\" and not \"scan1\".",
+   "If you apply on WhatsApp, send before noon on a working day. Replies slow down after that."
+  ]
+ },
+ {
+  "id": "read-ad",
+  "kind": "readad",
+  "title_ar": "إزاي تقرا إعلان وظيفة فندقية قبل ما تبعت",
+  "title_en": "How to read a hotel job ad before you apply",
+  "lines_ar": [
+   "\"خبرة سنتين\" معناها غالباً سنتين في نفس القسم، مش سنتين في أي حاجة.",
+   "لو الإعلان مش كاتب الراتب، اسأل في أول رد: الراتب + السكن + الوجبات + التأمين.",
+   "\"قابل للتفاوض\" في الوظايف الفندقية معناه إن الراتب بيتبع الدرجة الوظيفية في الفندق، مش خبرتك."
+  ],
+  "lines_en": [
+   "\"Two years of experience\" usually means two years in that same section, not two years of any work.",
+   "If no salary is listed, ask in your first reply: pay, accommodation, meals, insurance.",
+   "\"Negotiable\" in hotels usually means the pay follows the hotel's grade, not your experience."
+  ]
+ },
+ {
+  "id": "pay-questions",
+  "kind": "pay",
+  "title_ar": "قبل ما توافق على الراتب: ٤ أسئلة عن الفلوس",
+  "title_en": "Before you accept the pay: four money questions",
+  "lines_ar": [
+   "في service charge؟ وبتتوزع إزاي وعلى كام شهر؟",
+   "السكن داخل ولا بدل سكن؟ والوجبات كام وجبة في الشيفت؟",
+   "التأمين الطبي بيغطي إيه، ومن أول شهر ولا بعد فترة تجربة؟",
+   "العقد مكتوب ولا شغل بدون عقد؟ اطلب نسخة مكتوبة قبل أول يوم."
+  ],
+  "lines_en": [
+   "Is there a service charge, how is it split, and over how many months?",
+   "Is accommodation provided or is there an allowance, and how many meals per shift?",
+   "What does the medical cover include, and does it start immediately or after probation?",
+   "Written contract or cash work? Ask for a copy before your first day."
+  ]
+ },
+ {
+  "id": "shift-life",
+  "kind": "shift",
+  "title_ar": "الشيفتات في الفنادق: اللي محدش بيقوله في المقابلة",
+  "title_en": "Hotel shifts: what nobody says in the interview",
+  "lines_ar": [
+   "الليل والويك إند والعيد شغل عادي في الضيافة. اسأل عن جدول الشيفتات قبل ما توافق.",
+   "اليومين الراحة مش دايماً ورا بعض، وبيقوا في وسط الأسبوع.",
+   "لو عندك دراسة أو مواصلات بعيدة، قولها من الأول — أحسن من إنك تسيب الشغل بعد شهر."
+  ],
+  "lines_en": [
+   "Nights, weekends and Eid are normal in hospitality. Ask for the shift pattern before you accept.",
+   "Your two days off are often midweek and not always together.",
+   "If you study or commute far, say it up front. Better than leaving after a month."
+  ]
+ },
+ {
+  "id": "groups-who",
+  "kind": "groups",
+  "title_ar": "مين بيوظ في مصر دلوقتي: الفنادق الكبيرة",
+  "title_en": "Who is hiring in Egypt now: the big groups",
+  "lines_ar": [
+   "Accor وHilton وMarriott وRotana وSunrise وFour Seasons عندهم صفحات وظايف مباشرة، والتقديم عليها بيوصل أسرع من الإيميل.",
+   "كل مجموعة ليها أكتر من فندق في مصر، فالتقديم على أكتر من فندق في نفس المجموعة مسموح.",
+   "قبل ما تبعت، شوف الوظيفة منشورة على صفحة الفندق نفسه ولا لأ."
+  ],
+  "lines_en": [
+   "Accor, Hilton, Marriott, Rotana, Sunrise and Four Seasons all run their own careers pages, and applying there lands faster than email.",
+   "Each group has several hotels in Egypt, so applying to more than one of their hotels is fine.",
+   "Before you send, check the role is actually listed on that hotel's own page."
+  ]
+ },
+ {
+  "id": "follow-up",
+  "kind": "followup",
+  "title_ar": "متابعة الطلب: إمتى تبعت وإمتى تسيب",
+  "title_en": "Following up: when to chase and when to let go",
+  "lines_ar": [
+   "استنى ٥ أيام عمل، وبعدها رسالة قصيرة واحدة: اسمك، الوظيفة، تاريخ التقديم، وسؤال واحد.",
+   "رسالة واحدة بس. التكرار بيلغي الطلب أكتر ما بيسرّعه.",
+   "لو ردوا بـ\"هنكلمك\"، اسأل: أتابع مع مين وبعد إمتى؟"
+  ],
+  "lines_en": [
+   "Wait five working days, then one short message: your name, the role, the date you applied, one question.",
+   "One message only. Repeating gets you dropped faster than it gets you hired.",
+   "If they say they will call you, ask who to follow up with and when."
+  ]
+ }
+]
