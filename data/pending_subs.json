@@ -31,11 +31,9 @@
  {
   "chat_id": "1202909120",
   "jobs_on": false,
-  "news_on": false,
+  "news_on": true,
   "lang": null,
   "active": true,
-  "tips_on": false,
-  "market_on": false,
-  "updated_at": "2026-12-28T11:10:09.911Z"
+  "updated_at": "2026-12-28T11:10:14.366Z"
  }
 ]
