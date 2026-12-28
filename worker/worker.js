@@ -1304,6 +1304,26 @@ async function handleUpdate(env, update, ctx) {
       }
     }
     const data = q.data || "";
+    // The one question asked of someone whose jobs feed is switched off: answer
+    // it in place, turn the feed on, and say so. Nothing else moves.
+    if (data === "jt" || data === "jk") {
+      const on = data === "jt";
+      sub.jobs_on = on;
+      await putSub(env, chatId, sub);
+      const langJ = sub.lang || "both";
+      const answer = on
+        ? pick({ ar: "\u2705 \u062a\u0645\u0627\u0645\u060c \u0627\u0644\u0648\u0637\u0627\u064a\u0641 \u0627\u062a\u0641\u0639\u0651\u0644\u062a.\n\u0647\u062a\u0648\u0635\u0644\u0643 \u0623\u0648\u0644 \u0645\u0627 \u062a\u0646\u0632\u0644.", en: "\u2705 Done, jobs are on.\nYou will get them as they come." }, langJ)
+        : pick({ ar: "\u{1F44D} \u062a\u0645\u0627\u0645\u060c \u0633\u0627\u064a\u0628\u0647\u0627 \u0645\u0642\u0641\u0648\u0644\u0629.", en: "\u{1F44D} Kept off." }, langJ);
+      if (q.message && q.message.message_id) {
+        const done = await tg(env, "editMessageText", {
+          chat_id: chatId, message_id: q.message.message_id, text: answer,
+          parse_mode: "HTML", reply_markup: { inline_keyboard: [] },
+        });
+        if (done && done.ok) return;
+      }
+      await sendCard(env, chatId, "banner-info", answer, null);
+      return;
+    }
     if (data.startsWith("fbt:")) {
       const type = data.slice(4);
       if (!FB_TYPES[type]) return;
