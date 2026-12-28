@@ -55,13 +55,11 @@
  },
  {
   "jobs_on": true,
-  "news_on": false,
-  "subscribed_at": "2026-12-28T11:36:39.898Z",
+  "news_on": true,
+  "subscribed_at": "2026-12-28T11:37:12.602Z",
   "active": true,
   "first_name": "Angy",
   "chat_id": "5044276554",
-  "updated_at": "2026-12-28T11:36:59.352Z",
-  "lang": "both",
-  "market_on": false
+  "updated_at": "2026-12-28T11:37:12.602Z"
  }
 ]
