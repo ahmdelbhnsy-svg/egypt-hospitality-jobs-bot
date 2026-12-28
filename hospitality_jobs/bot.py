@@ -65,7 +65,7 @@ CHANNEL_LAST_HOUR = 22
 # instead of to a counter.
 NEWS_NOW_CAP = 4
 MARKET_NOW_CAP = 3
-NEWS_NOW_MIN_GAP = 20
+NEWS_NOW_MIN_GAP = 30
 # A market story is a news item about the business of hotels: an opening, an
 # expansion, a deal, or a number. Those get the aubergine card and their own
 # budget; everything else keeps the sapphire one.
@@ -707,6 +707,23 @@ def dm_budget(store):
     return today, max(0, DM_DAILY_CAP - count), gap
 
 
+def channel_gap_ok(store, minutes):
+    """True when the channel has been quiet for at least `minutes`.
+
+    Every path that posts to the channel goes through this: the owner's rule is
+    one gap for the whole channel, so a news item that just landed cannot land
+    two minutes after a job post.
+    """
+    last = store.get_state("channel_last_at") or ""
+    if not last:
+        return True
+    try:
+        gap = (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds() / 60.0
+    except ValueError:
+        return True
+    return gap >= minutes
+
+
 def posting_window_open(now=None):
     """True between CHANNEL_FIRST_HOUR and CHANNEL_LAST_HOUR in Cairo."""
     hour = (now or datetime.now(ZoneInfo("Africa/Cairo"))).hour
@@ -839,6 +856,8 @@ def post_fresh_news(bot, store, config):
             minutes = 10 ** 6
         if minutes < NEWS_NOW_MIN_GAP:
             return 0
+    if not channel_gap_ok(store, NEWS_NOW_MIN_GAP):
+        return 0
     cutoff = store.get_state("channel_since") or ""
     pending = store.pending_channel("news", limit=100)
     fresh = [i for i in pending if cutoff and (i.get("first_seen") or "") >= cutoff]
@@ -1274,6 +1293,9 @@ def run_plan(bot, store, config):
         if due.tzinfo is None:
             due = due.replace(tzinfo=ZoneInfo("Africa/Cairo"))
         if now < due:
+            continue
+        if not channel_gap_ok(store, CHANNEL_NEW_GAP_MINUTES):
+            log("plan: %s %s waiting for the channel gap" % (entry.get("at"), entry.get("kind")))
             continue
         kind = entry.get("kind")
         if config.dry_run or bot is None:
