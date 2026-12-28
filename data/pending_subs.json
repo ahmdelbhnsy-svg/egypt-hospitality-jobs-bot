@@ -26,14 +26,5 @@
   "lang": "both",
   "active": true,
   "updated_at": "2026-12-28T10:50:45.712Z"
- },
- {
-  "chat_id": "999999995",
-  "jobs_on": true,
-  "news_on": true,
-  "lang": null,
-  "active": true,
-  "welcomed": true,
-  "updated_at": "2026-12-28T10:50:51.144Z"
  }
 ]
