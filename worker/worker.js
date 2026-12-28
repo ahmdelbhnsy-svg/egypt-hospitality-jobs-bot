@@ -1064,18 +1064,9 @@ function when(iso) {
 }
 
 async function subsReport(env) {
-  const all = [];
-  let cursor;
-  do {
-    const page = await env.SUBS.list({ cursor, limit: 1000 });
-    for (const k of page.keys) {
-      if (!k.name.startsWith("sub:")) continue;
-      const raw = await env.SUBS.get(k.name);
-      if (!raw) continue;
-      try { all.push(JSON.parse(raw)); } catch (e) {}
-    }
-    cursor = page.list_complete ? null : page.cursor;
-  } while (cursor);
+  // The same merged list the broadcast uses: a person in the parked queue is a
+  // subscriber, and the owner's list must not quietly leave them out.
+  const all = await allSubs(env);
 
   const active = all.filter((s) => s.active !== false);
   const stopped = all.length - active.length;
