@@ -75,24 +75,34 @@ const langKeyboard = () => ({
   ]],
 });
 
+const KIND_LABELS = {
+  jobs: { ar: "وظائف", en: "Jobs" },
+  news: { ar: "أخبار", en: "News" },
+  tips: { ar: "نصايح مهنية", en: "Career tips" },
+  market: { ar: "سوق وافتتاحات", en: "Market and openings" },
+};
 function feedLabel(lang, kind, on) {
   const mark = on ? " \u2705" : " \u274C";
-  if (lang === "en") return (kind === "jobs" ? "Jobs" : "News") + mark;
-  if (lang === "ar") return (kind === "jobs" ? "وظائف" : "أخبار") + mark;
-  return (kind === "jobs" ? "وظائف / Jobs" : "أخبار / News") + mark;
+  const t = KIND_LABELS[kind] || KIND_LABELS.jobs;
+  if (lang === "en") return t.en + mark;
+  if (lang === "ar") return t.ar + mark;
+  return t.ar + " / " + t.en + mark;
 }
 
 function settingsKeyboard(sub) {
   const lang = sub.lang || "both";
-  const jobs = sub.jobs_on !== false;
-  const news = sub.news_on !== false;
+  const on = (kind) => sub[kind + "_on"] !== false;
   const label = (code, text) => ({ text: code === lang ? "• " + text : text, callback_data: "l:" + code });
   return {
     inline_keyboard: [
       [label("ar", "العربية"), label("en", "English"), label("both", "الاتنين / Both")],
       [
-        { text: feedLabel(lang, "jobs", jobs), callback_data: "t:jobs" },
-        { text: feedLabel(lang, "news", news), callback_data: "t:news" },
+        { text: feedLabel(lang, "jobs", on("jobs")), callback_data: "t:jobs" },
+        { text: feedLabel(lang, "news", on("news")), callback_data: "t:news" },
+      ],
+      [
+        { text: feedLabel(lang, "tips", on("tips")), callback_data: "t:tips" },
+        { text: feedLabel(lang, "market", on("market")), callback_data: "t:market" },
       ],
     ],
   };
@@ -492,11 +502,14 @@ async function welcomePack(env, sub) {
 }
 
 function feedState(sub, lang) {
-  const jobs = sub.jobs_on !== false, news = sub.news_on !== false;
-  if (lang === "en") return "jobs: " + (jobs ? "on \u2705" : "off \u274C") + " · news: " + (news ? "on \u2705" : "off \u274C");
-  if (lang === "ar") return "وظائف: " + (jobs ? "شغالة \u2705" : "مقفولة \u274C") + " · أخبار: " + (news ? "شغالة \u2705" : "مقفولة \u274C");
-  return "وظائف: " + (jobs ? "شغالة \u2705" : "مقفولة \u274C") + " · أخبار: " + (news ? "شغالة \u2705" : "مقفولة \u274C") +
-    "\njobs: " + (jobs ? "on \u2705" : "off \u274C") + " · news: " + (news ? "on \u2705" : "off \u274C");
+  const on = (kind) => sub[kind + "_on"] !== false;
+  const ar = ["jobs", "news", "tips", "market"]
+    .map((k) => KIND_LABELS[k].ar + ": " + (on(k) ? "شغالة \u2705" : "مقفولة \u274C")).join(" · ");
+  const en = ["jobs", "news", "tips", "market"]
+    .map((k) => KIND_LABELS[k].en.toLowerCase() + ": " + (on(k) ? "on \u2705" : "off \u274C")).join(" · ");
+  if (lang === "en") return en;
+  if (lang === "ar") return ar;
+  return ar + "\n" + en;
 }
 
 function when(iso) {
@@ -547,6 +560,8 @@ async function subsReport(env) {
         " — " + (s.lang || "both") +
         " — jobs " + (s.jobs_on === false ? "off" : "on") +
         " — news " + (s.news_on === false ? "off" : "on") +
+        " — tips " + (s.tips_on === false ? "off" : "on") +
+        " — market " + (s.market_on === false ? "off" : "on") +
         " — " + when(s.subscribed_at);
       if (used + line.length + 1 > 3600) break;
       lines.push(line);
@@ -767,8 +782,7 @@ async function handleUpdate(env, update, ctx) {
       return;
     } else if (data.startsWith("t:")) {
       const feed = data.slice(2);
-      if (feed === "jobs") sub.jobs_on = sub.jobs_on === false;
-      if (feed === "news") sub.news_on = sub.news_on === false;
+      if (KIND_LABELS[feed]) sub[feed + "_on"] = sub[feed + "_on"] === false;
       await putSub(env, chatId, sub);
       const stateText = pick(TEXT.settings, sub.lang || "both") + "\n\n" + feedState(sub, sub.lang || "both");
       const redrawn = await tg(env, "editMessageText", {
@@ -1023,7 +1037,7 @@ export default {
           const raw = await env.SUBS.get(k.name);
           if (!raw) continue;
           const sub = JSON.parse(raw);
-          if (sub.active !== false) out.push({ chat_id: sub.chat_id, lang: sub.lang || "both", jobs_on: sub.jobs_on !== false, news_on: sub.news_on !== false });
+          if (sub.active !== false) out.push({ chat_id: sub.chat_id, lang: sub.lang || "both", jobs_on: sub.jobs_on !== false, news_on: sub.news_on !== false, tips_on: sub.tips_on !== false, market_on: sub.market_on !== false });
         }
         cursor = page.list_complete ? null : page.cursor;
       } while (cursor);

@@ -130,6 +130,8 @@ def sync_worker_subscribers(bot, store, config):
             store.set_lang(chat_id, entry["lang"])
         store.set_preference(chat_id, "jobs", entry.get("jobs_on", True))
         store.set_preference(chat_id, "news", entry.get("news_on", True))
+        store.set_preference(chat_id, "tips", entry.get("tips_on", True))
+        store.set_preference(chat_id, "market", entry.get("market_on", True))
     local = getattr(store, "subs", None)
     if isinstance(local, dict):
         for chat_id in list(local.keys()):
