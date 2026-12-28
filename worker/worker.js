@@ -1220,7 +1220,9 @@ async function recordReaction(env, update) {
     for (const e of before) if (!after.has(e)) { cur[e] = Math.max(0, (cur[e] || 0) - 1); if (!cur[e]) delete cur[e]; }
   }
   cur._at = new Date().toISOString();
-  await env.SUBS.put(key2, JSON.stringify(cur), { expirationTtl: 60 * 60 * 24 * 45 });
+  // A reaction tally is nice to have, never worth a failed webhook: a refused
+  // write drops the tally, and Telegram gets its 200.
+  await kvPut(env, key2, JSON.stringify(cur), { put: { expirationTtl: 60 * 60 * 24 * 45 } });
 }
 
 const fbEscape = (t) => String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
