@@ -475,7 +475,7 @@ async function welcomePack(env, sub) {
     }
   }
   const close = await env.SUBS.get("welcome:close:" + lang);
-  if (close) out.push({ text: close, key: null });
+  if (close) out.push({ text: close, key: "banner-close" });
   if (newsOn) {
     const news = await env.SUBS.get("welcome:news:" + lang);
     if (news) out.push({ text: news, key: await env.SUBS.get("welcome:newscard") });
@@ -486,7 +486,7 @@ async function welcomePack(env, sub) {
       : lang === "ar"
         ? "مفيش وظائف متاحة دلوقتي. أول ما نلاقي وظائف جديدة هتوصلك هنا."
         : "مفيش وظائف متاحة دلوقتي. أول ما نلاقي وظائف جديدة هتوصلك هنا.\n\nNothing is open right now - the first roles will arrive here the moment they are found.";
-    out.push({ text: empty, key: null });
+    out.push({ text: empty, key: "banner-empty" });
   }
   return out;
 }
@@ -869,7 +869,7 @@ async function handleUpdate(env, update, ctx) {
     let day = [];
     try { day = JSON.parse((await env.SUBS.get(dayKey)) || "[]"); } catch (e) { day = []; }
     if (!day.length) {
-      await tg(env, "sendMessage", { chat_id: chatId, text: "\u0645\u0641\u064a\u0634 \u0634\u0643\u0627\u0648\u0649 \u0623\u0648 \u0627\u0642\u062a\u0631\u0627\u062d\u0627\u062a \u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0629.\nNo feedback today.", parse_mode: "HTML" });
+      await sendCard(env, chatId, "banner-info", "\u0645\u0641\u064a\u0634 \u0634\u0643\u0627\u0648\u0649 \u0623\u0648 \u0627\u0642\u062a\u0631\u0627\u062d\u0627\u062a \u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0629.\nNo feedback today.", null);
       return;
     }
     const counts = { c: 0, p: 0, s: 0 };
@@ -887,19 +887,19 @@ async function handleUpdate(env, update, ctx) {
       const t = FB_TYPES[r.type] || FB_TYPES.s;
       lines.push(t.emoji + " " + fbEscape(r.name || "") + " \u00b7 " + cairoStamp(new Date(r.at)));
     }
-    await tg(env, "sendMessage", { chat_id: chatId, text: lines.join("\n"), parse_mode: "HTML" });
+    await sendCard(env, chatId, "banner-info", lines.join("\n"), null);
     return;
   }
   if (cmd === "/stats") {
-    await tg(env, "sendMessage", { chat_id: chatId, text: await statsText(env), parse_mode: "HTML" });
+    await sendCard(env, chatId, "banner-info", await statsText(env), null);
     return;
   }
   if (cmd === "/queue") {
-    await tg(env, "sendMessage", { chat_id: chatId, text: await queueText(env), parse_mode: "HTML" });
+    await sendCard(env, chatId, "banner-info", await queueText(env), null);
     return;
   }
   if (cmd === "/sources") {
-    await tg(env, "sendMessage", { chat_id: chatId, text: await sourcesText(env), parse_mode: "HTML" });
+    await sendCard(env, chatId, "banner-info", await sourcesText(env), null);
     return;
   }
   if (cmd === "/find") {
@@ -908,7 +908,7 @@ async function handleUpdate(env, update, ctx) {
       await tg(env, "sendMessage", { chat_id: chatId, text: "Usage: /find keyword (title, venue or city)." });
       return;
     }
-    await tg(env, "sendMessage", { chat_id: chatId, text: await findText(env, keyword), parse_mode: "HTML" });
+    await sendCard(env, chatId, "banner-info", await findText(env, keyword), null);
     return;
   }
   if (cmd === "/pause") {
@@ -919,13 +919,13 @@ async function handleUpdate(env, update, ctx) {
     }
     const at = new Date().toISOString();
     await env.SUBS.put("admin:paused", at);
-    await tg(env, "sendMessage", { chat_id: chatId, text: "⏸ <b>Channel posting paused</b>\n\nSince " + at.slice(11, 16) + " UTC.\nThe crawl keeps running and nothing is lost; /resume starts posting again.", parse_mode: "HTML" });
+    await sendCard(env, chatId, "banner-info", "⏸ <b>Channel posting paused</b>\n\nSince " + at.slice(11, 16) + " UTC.\nThe crawl keeps running and nothing is lost; /resume starts posting again.", null);
     return;
   }
   if (cmd === "/resume") {
     const was = await env.SUBS.get("admin:paused");
     await env.SUBS.delete("admin:paused");
-    await tg(env, "sendMessage", { chat_id: chatId, text: was ? "▶️ <b>Posting resumed</b>\n\nWas paused since " + String(was).slice(11, 16) + " UTC." : "▶️ Posting was not paused.", parse_mode: "HTML" });
+    await sendCard(env, chatId, "banner-info", was ? "▶️ <b>Posting resumed</b>\n\nWas paused since " + String(was).slice(11, 16) + " UTC." : "▶️ Posting was not paused.", null);
     return;
   }
   if (cmd === "/post") {
@@ -938,7 +938,7 @@ async function handleUpdate(env, update, ctx) {
     // that the command exists.
     if (String(chatId) !== ADMIN_CHAT_ID) return;
     const report = await subsReport(env);
-    await tg(env, "sendMessage", { chat_id: chatId, text: report, parse_mode: "HTML" });
+    await sendCard(env, chatId, "banner-info", report, null);
     return;
   }
   if (cmd === "/reset") {
@@ -961,7 +961,7 @@ async function handleUpdate(env, update, ctx) {
   }
   if (cmd === "/stop") {
     if (sub) { sub.active = false; await putSub(env, chatId, sub); }
-    await tg(env, "sendMessage", { chat_id: chatId, text: pick(TEXT.stopped, lang), parse_mode: "HTML" });
+    await sendCard(env, chatId, "banner-info", pick(TEXT.stopped, lang), null);
     return;
   }
   if (cmd === "/settings") {
@@ -980,7 +980,7 @@ async function handleUpdate(env, update, ctx) {
     await sendCard(env, chatId, "banner-links", pick(TEXT.links, lang), linksKeyboard());
     return;
   }
-  await tg(env, "sendMessage", { chat_id: chatId, text: pick(TEXT.help, lang), parse_mode: "HTML" });
+  await sendCard(env, chatId, "banner-info", pick(TEXT.help, lang), null);
 }
 
 
