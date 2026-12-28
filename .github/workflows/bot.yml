@@ -40,10 +40,20 @@ jobs:
           git config user.name "egypt-hospitality-bot"
           git config user.email "bot@egypthospitality.org"
           git add -A data
-          git pull --rebase --autostash origin main || true
           if git diff --cached --quiet; then
             echo "no state change"
-          else
-            git commit -m "state $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            git push
+            exit 0
           fi
+          git commit -q -m "state $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          for attempt in 1 2 3; do
+            git fetch -q origin main
+            if git rebase -q origin/main; then
+              break
+            fi
+            # A code push landed mid-run: this run's own state is the newer one.
+            git checkout --theirs -- data/state.json data/items.json 2>/dev/null || true
+            git add -A data
+            GIT_EDITOR=true git rebase --continue || git rebase --abort
+            break
+          done
+          git push origin HEAD:main
