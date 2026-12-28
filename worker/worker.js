@@ -427,10 +427,10 @@ async function parkSub(env, sub) {
 // the repo, not in a timer inside this request: a person closes Telegram right
 // after they join, and a delay held open by their own request would die with it.
 const WELCOME_PATH = "data/welcome_queue.json";
-// Welcome to the first post: forty-five seconds. The rest step nine minutes,
-// so the whole pack is done at 27:45 - inside the first half hour.
-const WELCOME_FIRST_SEC = 45;
-// Nine minutes between posts: 45s, then 9, 9, 9 minutes.
+// Welcome to the first post: fifteen seconds. The rest step nine minutes, so
+// the whole pack is done at 27:15 - inside the first half hour.
+const WELCOME_FIRST_SEC = 15;
+// Nine minutes between posts: 15s, then 9, 9, 9 minutes.
 const WELCOME_STEP_MIN = 9;
 const DM_MIN_GAP_MIN = 30;
 
