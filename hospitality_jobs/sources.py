@@ -250,3 +250,9 @@ SOURCES = [
     ("fourseasons", fourseasons),
     ("hilton", hilton),
 ]
+
+
+# Telegram public channels. Imported last so this module's helpers exist first.
+from .telegram_jobs import telegram as telegram_channels  # noqa: E402
+
+SOURCES.append(("telegram", telegram_channels))

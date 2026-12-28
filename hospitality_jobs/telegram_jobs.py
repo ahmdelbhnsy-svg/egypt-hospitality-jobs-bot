@@ -53,12 +53,23 @@ EXCLUDE = re.compile(
     r"فوري|موبايل|أجهزة|اجهزة|مستحضرات|بيوتي|تجميل|ملابس|أحذية|احذية",
     re.I)
 
-CITIES = ["القاهرة", "الجيزة", "الإسكندرية", "الاسكندرية", "الغردقة", "شرم الشيخ",
-          "مرسى علم", "الساحل الشمالي", "العين السخنة", "الجونة", "الأقصر", "أسوان",
-          "طنطا", "المنصورة", "بورسعيد", "الإسماعيلية", "العاصمة الإدارية", "مدينة نصر",
-          "المعادي", "التجمع", "6 أكتوبر", "الشيخ زايد", "المحلة", "دمياط", "الفيوم",
-          "Cairo", "Giza", "Alexandria", "Hurghada", "Sharm", "Marsa Alam",
-          "El Gouna", "Ain Sokhna", "Luxor", "Aswan", "Tanta", "Mansoura"]
+# Arabic name as it appears in a post -> the English name the post will carry.
+CITIES = [
+    ("القاهرة", "Cairo"), ("الجيزة", "Giza"), ("الإسكندرية", "Alexandria"),
+    ("الاسكندرية", "Alexandria"), ("الغردقة", "Hurghada"), ("شرم الشيخ", "Sharm El Sheikh"),
+    ("مرسى علم", "Marsa Alam"), ("الساحل الشمالي", "North Coast"),
+    ("العين السخنة", "Ain Sokhna"), ("الجونة", "El Gouna"), ("الأقصر", "Luxor"),
+    ("أسوان", "Aswan"), ("طنطا", "Tanta"), ("المنصورة", "Mansoura"),
+    ("بورسعيد", "Port Said"), ("الإسماعيلية", "Ismailia"),
+    ("العاصمة الإدارية", "New Administrative Capital"), ("مدينة نصر", "Nasr City"),
+    ("المعادي", "Maadi"), ("التجمع", "New Cairo"), ("6 أكتوبر", "6th of October"),
+    ("الشيخ زايد", "Sheikh Zayed"), ("المحلة", "Mahalla"), ("دمياط", "Damietta"),
+    ("الفيوم", "Fayoum"),
+    ("Cairo", "Cairo"), ("Giza", "Giza"), ("Alexandria", "Alexandria"),
+    ("Hurghada", "Hurghada"), ("Sharm", "Sharm El Sheikh"), ("Marsa Alam", "Marsa Alam"),
+    ("El Gouna", "El Gouna"), ("Ain Sokhna", "Ain Sokhna"), ("Luxor", "Luxor"),
+    ("Aswan", "Aswan"), ("Tanta", "Tanta"), ("Mansoura", "Mansoura"),
+]
 
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u2B00-\u2BFF]+")
 
@@ -71,10 +82,10 @@ def _clean(text):
 
 
 def _city(text):
-    for city in CITIES:
-        if city in text:
-            return city
-    return "مصر"
+    for name, english in CITIES:
+        if name in text:
+            return english
+    return "Egypt"
 
 
 ROLE = re.compile(
@@ -94,6 +105,11 @@ def _title(text):
         line = re.sub(r"\s+", " ", line)
         line = re.sub(r"^(مطلوب|مطلوبين|وظيفة|وظائف|فرصة عمل|تعلن|نبحث عن|للعمل)\s*", "", line).strip()
         if len(line) >= 6:
+            if len(line) > 58:
+                cut = line[:58]
+                if " " in cut:
+                    cut = cut[:cut.rindex(" ")]
+                line = cut.strip()
             lines.append(line)
     if not lines:
         return ""

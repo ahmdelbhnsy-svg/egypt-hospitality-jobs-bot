@@ -151,7 +151,7 @@ def _posted_en(value):
         return "posted yesterday"
     if ago <= 21:
         return "posted %d days ago" % ago
-    return "posted %s" % arabic_date(value)
+    return "posted %s" % str(value)[:10]
 
 
 def city_tag(city):
@@ -201,14 +201,26 @@ def render_job(job, lang="both"):
     emoji = role_emoji(title)
 
     ar_head = "%s مطلوب %s في %s" % (emoji, role_a or title, city_a)
-    en_head = "%s %s" % (emoji, title)
-    if _employer_ok(employer):
-        en_head += " at %s" % employer
-    en_head += " — %s, Egypt" % city if city else " — Egypt"
+    # A post written only in Arabic has no English title to print. Repeating the
+    # Arabic line underneath is noise, so the English line carries the facts
+    # instead: the venue when it has a Latin name, and the place.
+    latin_title = bool(re.search(r"[A-Za-z]{2,}", title))
+    if latin_title:
+        en_head = "%s %s" % (emoji, title)
+        if _employer_ok(employer) and re.search(r"[A-Za-z]{2,}", employer):
+            en_head += " at %s" % employer
+    else:
+        en_head = "%s New hospitality role" % emoji
+        if _employer_ok(employer) and re.search(r"[A-Za-z]{2,}", employer):
+            en_head += " at %s" % employer
+    city_en = city if re.search(r"[A-Za-z]{2,}", city or "") else (city_tag(city) if city_tag(city) != "Egypt" else "")
+    en_head += " — %s, Egypt" % city_en if city_en else " — Egypt"
 
-    place_ar = " — ".join(x for x in (city_a, "مصر") if x)
-    place_en = " — ".join(x for x in (employer if _employer_ok(employer) else "",
-                                      city, "Egypt") if x)
+    place_ar = " — ".join(dict.fromkeys(x for x in (city_a, "مصر") if x))
+    place_en = " — ".join(dict.fromkeys(
+        x for x in (employer if _employer_ok(employer) and re.search(r"[A-Za-z]{2,}", employer) else "",
+                    (city if re.search(r"[A-Za-z]{2,}", city or "") else (city_tag(city) if city_tag(city) != "Egypt" else ""))
+                    if city and city.lower() != "egypt" else "", "Egypt") if x))
 
     kind_ar = _type_ar(job.get("employment_type"))
     kind_en = _type_en(job.get("employment_type"))
