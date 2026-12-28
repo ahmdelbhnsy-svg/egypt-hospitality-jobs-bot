@@ -1838,5 +1838,25 @@
   "first_seen": "2026-12-28T16:06:13+00:00",
   "broadcast_at": null,
   "channel_at": null
+ },
+ "94a08beb68b2caee4a83": {
+  "uid": "94a08beb68b2caee4a83",
+  "kind": "jobs",
+  "source": "marriott",
+  "external_id": "P1-8028644-0",
+  "title": "Night Auditor",
+  "title_ar": null,
+  "title_en": null,
+  "employer": "The Westin Cairo Golf Resort & Spa Katameya Dunes",
+  "city": "Cairo",
+  "url": "https://careers.marriott.com/ar/night-auditor/job/P1-8028644-0",
+  "posted_at": "2026-12-28T15:43:51.573735+00:00",
+  "employment_type": "Full-Time",
+  "summary": null,
+  "source_label": null,
+  "fingerprint": "b4703d497fd9cf3a77e6",
+  "first_seen": "2026-12-28T16:21:11+00:00",
+  "broadcast_at": null,
+  "channel_at": null
  }
 }
