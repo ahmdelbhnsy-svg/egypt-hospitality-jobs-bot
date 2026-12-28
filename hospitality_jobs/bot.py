@@ -46,7 +46,7 @@ CHANNEL_BACKLOG_GAP_MINUTES = 90
 # separate runs posted three new roles within three minutes. 75 minutes spreads
 # the day's nine posts from the morning to the evening; at 45 the whole day was
 # out before noon and the channel was silent for the rest of it.
-CHANNEL_NEW_GAP_MINUTES = 75
+CHANNEL_NEW_GAP_MINUTES = 30
 # Candidate-facing posts: one a day at most, in the evening when the day's jobs
 # are already out, and only when at least this many fresh roles are waiting so a
 # tip never takes a job's slot. The ratio is 7 jobs + 1 news + 1 tip at the cap.
@@ -318,11 +318,12 @@ def publish_welcome_packs(store, config):
     # every five minutes republishing ten keys burns that by mid-morning. Publish
     # only when the pack actually changed.
     stamp = "|".join([j.get("uid", "") for j in jobs] + [(news[0].get("uid", "") if news else "")])
-    if store.get_state("welcome_pack_stamp") == stamp:
-        return
     # The pack is a file in the repo now: the Worker reads it over HTTPS, so the
-    # content keeps refreshing all day without spending a single KV write.
+    # content keeps refreshing all day without spending a single KV write. The
+    # stamp only saves work once the file is actually there.
     path = os.path.join(getattr(store, "path", "data"), "welcome_pack.json")
+    if store.get_state("welcome_pack_stamp") == stamp and os.path.exists(path):
+        return
     try:
         payload["generated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
         payload["stamp"] = stamp
