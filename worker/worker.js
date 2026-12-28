@@ -5,13 +5,25 @@
 
 const API = (env, m) => `https://api.telegram.org/bot${env.BOT_TOKEN}/${m}`;
 
+async function logEvent(env, kind, data) {
+  try {
+    const at = new Date().toISOString();
+    const k = "log:" + at + ":" + Math.random().toString(36).slice(2, 8);
+    await env.SUBS.put(k, JSON.stringify({ kind, at, ...data }), { expirationTtl: 604800 });
+  } catch (e) { /* logging must never break a reply */ }
+}
+
 async function tg(env, method, payload) {
   const res = await fetch(API(env, method), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return res.json().catch(() => ({}));
+  const json = await res.json().catch(() => ({}));
+  if (method === "sendMessage") {
+    await logEvent(env, "out", { chat: String(payload.chat_id), text: String(payload.text || "").slice(0, 900) });
+  }
+  return json;
 }
 
 const LINKS = [
@@ -81,7 +93,20 @@ const TEXT = {
   },
 };
 
-const pick = (obj, lang) => obj[lang === "en" ? "en" : "ar"] || obj.ar;
+// "Both" has to mean both: Arabic first, English underneath, the same order
+// the channel posts use.
+const pick = (obj, lang) => {
+  const ar = typeof obj.ar === "function" ? obj.ar : () => obj.ar;
+  const en = typeof obj.en === "function" ? obj.en : () => obj.en;
+  if (lang === "en") return en();
+  if (lang === "ar") return ar();
+  return ar() + "\n\n" + en();
+};
+const pickN = (obj, lang, n) => {
+  if (lang === "en") return obj.en(n);
+  if (lang === "ar") return obj.ar(n);
+  return obj.ar(n) + "\n\n" + obj.en(n);
+};
 const key = (chatId) => "sub:" + chatId;
 
 async function getSub(env, chatId) {
@@ -101,7 +126,14 @@ async function countSubs(env) {
   let cursor;
   do {
     const page = await env.SUBS.list({ cursor, limit: 1000 });
-    n += page.keys.filter((k) => !k.name.includes(":off:")).length;
+    for (const k of page.keys) {
+      if (!k.name.startsWith("sub:")) continue;          // skip log entries
+      const raw = await env.SUBS.get(k.name);
+      if (!raw) continue;
+      try {
+        if (JSON.parse(raw).active !== false) n += 1;    // people who pressed /stop do not count
+      } catch (e) {}
+    }
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
   return n;
@@ -121,7 +153,7 @@ async function handleUpdate(env, update) {
       const n = await countSubs(env);
       await tg(env, "sendMessage", {
         chat_id: chatId,
-        text: pick(TEXT.welcome, sub.lang)(n),
+        text: pickN(TEXT.welcome, sub.lang, n),
         parse_mode: "HTML",
         reply_markup: settingsKeyboard(sub),
       });
@@ -140,7 +172,22 @@ async function handleUpdate(env, update) {
   }
 
   const msg = update.message;
-  if (!msg || !msg.chat || !msg.text) return;
+  if (!msg || !msg.chat) return;
+  if (!msg.text) {
+    // photos, stickers, voice notes: say what this bot reads instead of silence
+    const s0 = await getSub(env, msg.chat.id);
+    const l0 = (s0 && s0.lang) || "both";
+    await tg(env, "sendMessage", {
+      chat_id: msg.chat.id,
+      text: l0 === "en"
+        ? "I read text only. Send /start to join, /settings to pick what you get, or /links for our channels."
+        : l0 === "ar"
+          ? "أنا بقرا الرسائل النصية بس. ابعت /start للاشتراك، أو /settings تختار اللي يوصلك، أو /links قنواتنا."
+          : "أنا بقرا الرسائل النصية بس. ابعت /start للاشتراك، أو /settings تختار اللي يوصلك، أو /links قنواتنا.\n\nI read text only - send /start to join, /settings to pick what you get, or /links for our channels.",
+      parse_mode: "HTML",
+    });
+    return;
+  }
   const chatId = msg.chat.id;
   const cmd = msg.text.split(" ")[0].split("@")[0].toLowerCase();
   let sub = await getSub(env, chatId);
@@ -156,7 +203,7 @@ async function handleUpdate(env, update) {
       await tg(env, "sendMessage", { chat_id: chatId, text: TEXT.choose, parse_mode: "HTML", reply_markup: langKeyboard() });
     } else {
       const n = await countSubs(env);
-      await tg(env, "sendMessage", { chat_id: chatId, text: pick(TEXT.welcome, lang)(n), parse_mode: "HTML", reply_markup: settingsKeyboard(sub) });
+      await tg(env, "sendMessage", { chat_id: chatId, text: pickN(TEXT.welcome, lang, n), parse_mode: "HTML", reply_markup: settingsKeyboard(sub) });
     }
     return;
   }
@@ -213,6 +260,7 @@ export default {
       do {
         const page = await env.SUBS.list({ cursor, limit: 1000 });
         for (const k of page.keys) {
+          if (!k.name.startsWith("sub:")) continue;
           const raw = await env.SUBS.get(k.name);
           if (!raw) continue;
           const sub = JSON.parse(raw);
@@ -223,6 +271,24 @@ export default {
       return Response.json({ count: out.length, subscribers: out });
     }
 
+    if (url.pathname === "/log") {
+      if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
+        return new Response("forbidden", { status: 403 });
+      }
+      const events = [];
+      let cursor;
+      do {
+        const page = await env.SUBS.list({ cursor, limit: 1000, prefix: "log:" });
+        for (const k of page.keys) {
+          const raw = await env.SUBS.get(k.name);
+          if (raw) events.push(JSON.parse(raw));
+        }
+        cursor = page.list_complete ? null : page.cursor;
+      } while (cursor);
+      events.sort((a, b) => (a.at < b.at ? -1 : 1));
+      return Response.json({ count: events.length, events: events.slice(-300) });
+    }
+
     if (request.method !== "POST") return new Response("ok");
 
     if (request.headers.get("x-telegram-bot-api-secret-token") !== env.WEBHOOK_SECRET) {
@@ -230,6 +296,11 @@ export default {
     }
     const update = await request.json().catch(() => null);
     if (!update) return new Response("bad request", { status: 400 });
+    const m0 = update.message;
+    const q0 = update.callback_query;
+    await logEvent(env, "in", m0
+      ? { chat: String(m0.chat && m0.chat.id), text: String(m0.text || (m0.photo ? "[photo]" : m0.sticker ? "[sticker]" : "[other]")).slice(0, 900) }
+      : { chat: String(q0 && q0.message && q0.message.chat && q0.message.chat.id), text: "[" + String(q0 && q0.data) + "]" });
     try {
       await handleUpdate(env, update);
     } catch (err) {
