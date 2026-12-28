@@ -466,7 +466,34 @@ async function subsReport(env) {
   return lines.join("\n");
 }
 
+async function recordReaction(env, update) {
+  // Engagement is the only signal a group gives us: it has no view counts. Both
+  // shapes are handled: the channel tally and the per-member change.
+  const ev = update.message_reaction_count || update.message_reaction;
+  const chat = ev && ev.chat && ev.chat.id;
+  const mid = ev && ev.message_id;
+  if (!chat || !mid) return;
+  const key2 = "react:" + chat + ":" + mid;
+  let cur = {};
+  try { cur = JSON.parse((await env.SUBS.get(key2)) || "{}"); } catch (e) { cur = {}; }
+  const name = (r) => (r && r.type && (r.type.emoji || r.type.custom_emoji_id)) || "?";
+  if (update.message_reaction_count) {
+    for (const r of ev.reactions || []) cur[name(r)] = r.total_count || 0;
+  } else {
+    const before = new Set((ev.old_reaction || []).map(name));
+    const after = new Set((ev.new_reaction || []).map(name));
+    for (const e of after) if (!before.has(e)) cur[e] = (cur[e] || 0) + 1;
+    for (const e of before) if (!after.has(e)) { cur[e] = Math.max(0, (cur[e] || 0) - 1); if (!cur[e]) delete cur[e]; }
+  }
+  cur._at = new Date().toISOString();
+  await env.SUBS.put(key2, JSON.stringify(cur), { expirationTtl: 60 * 60 * 24 * 45 });
+}
+
 async function handleUpdate(env, update) {
+  if (update.message_reaction || update.message_reaction_count) {
+    await recordReaction(env, update);
+    return;
+  }
   if (update.callback_query) {
     const q = update.callback_query;
     const chatId = q.message && q.message.chat ? q.message.chat.id : null;
@@ -811,6 +838,19 @@ export default {
       return Response.json({ ok: true, keys: Object.keys(packs).length });
     }
 
+    if (url.pathname === "/reactions") {
+      if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) return new Response("forbidden", { status: 403 });
+      const chat = url.searchParams.get("chat") || "-1001950257452";
+      const prefix = "react:" + chat + ":";
+      const list = await env.SUBS.list({ prefix, limit: 200 });
+      const out = [];
+      for (const k of list.keys) {
+        let counts = {};
+        try { counts = JSON.parse((await env.SUBS.get(k.name)) || "{}"); } catch (e) { counts = {}; }
+        out.push({ message_id: k.name.slice(prefix.length), counts });
+      }
+      return Response.json({ chat, reactions: out });
+    }
     if (url.pathname === "/log") {
       if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
         return new Response("forbidden", { status: 403 });

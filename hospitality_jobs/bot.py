@@ -460,6 +460,16 @@ def post_channel(bot, store, config, kind, limit, renderer):
                 # Keep the id so a post can be linked and measured later.
                 store.set_state("last_channel_msg", str(mid))
                 store.set_state("last_channel_uid", item["uid"])
+                try:
+                    recent = json.loads(store.get_state("channel_recent") or "[]")
+                except ValueError:
+                    recent = []
+                recent.append({"msg": int(mid), "uid": item["uid"], "kind": kind,
+                               "title": (item.get("title") or "")[:120],
+                               "employer": (item.get("employer") or item.get("source_label") or "")[:80],
+                               "city": item.get("city") or "",
+                               "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+                store.set_state("channel_recent", json.dumps(recent[-60:], ensure_ascii=False))
                 log("channel message id %s (uid %s)" % (mid, item["uid"]))
         except TelegramError as exc:
             log("channel %s post failed: %s" % (kind, exc))
