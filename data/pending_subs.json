@@ -27,11 +27,13 @@
   "updated_at": "2026-12-28T11:11:42.906Z"
  },
  {
-  "chat_id": "464712728",
   "jobs_on": true,
   "news_on": true,
-  "lang": "both",
+  "subscribed_at": "2026-12-28T11:20:55.315Z",
   "active": true,
-  "updated_at": "2026-12-28T11:17:49.966Z"
+  "username": "Ahmd_Albhnsy",
+  "first_name": "Ahmed",
+  "chat_id": "464712728",
+  "updated_at": "2026-12-28T11:20:55.315Z"
  }
 ]
