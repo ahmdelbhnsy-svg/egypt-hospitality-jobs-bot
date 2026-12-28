@@ -578,7 +578,7 @@ def render_card(item, out_dir, kind="jobs"):
                     "--ar-eyebrow", "نصيحة للمتقدمين",
                     "--ar-line", "نصيحة للمقابلة"]
     else:
-        command += ["--role", (item.get("title_en") or item.get("title") or "Hospitality role").strip(),
+        command += ["--role", render.tidy_title(item.get("title_en") or item.get("title") or "Hospitality role"),
                     "--hotel", (item.get("employer") or item.get("source_label") or "Egypt Hospitality").strip(),
                     "--eyebrow", "Now hiring · %s" % (city or "Egypt"),
                     "--city-line", "%s · EGYPT" % (city.upper() or "EGYPT"),

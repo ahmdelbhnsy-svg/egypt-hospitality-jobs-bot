@@ -230,9 +230,34 @@ def _blocks_to_text(blocks, lang):
     return "\n".join(out)
 
 
+def tidy_title(title):
+    """Clean the employer's own job title for display.
+
+    Hotel career sites hand over strings like "Dir-Food & Beverage-C" or
+    "Asst Dir-Finance", which read badly in a post. Only the shapes we have seen
+    are rewritten; anything else is left exactly as the employer wrote it.
+    """
+    t = (title or "").strip()
+    t = re.sub(r"^(EN|AR|FR|DE|RU)\s*-\s*", "", t, flags=re.I)
+    t = re.sub(r"-\s*[A-Z]$", "", t).strip()
+    m = re.match(r"^Asst\s*Dir\s*-\s*(.+)$", t, flags=re.I)
+    if m:
+        return "Assistant Director of " + m.group(1).strip()
+    m = re.match(r"^Dir\s*-\s*(.+)$", t, flags=re.I)
+    if m:
+        return "Director of " + m.group(1).strip()
+    m = re.match(r"^Mgr\s*-\s*(.+)$", t, flags=re.I)
+    if m:
+        return m.group(1).strip() + " Manager"
+    m = re.match(r"^Exec\s*-\s*(.+)$", t, flags=re.I)
+    if m:
+        return "Executive " + m.group(1).strip()
+    return t
+
+
 def render_job(job, lang="both", contact=True):
     """One role, one message. Short: head, place and date on one line, apply, tags."""
-    title = (job.get("title") or "").strip()
+    title = tidy_title(job.get("title") or "")
     employer = (job.get("employer") or "").strip()
     city = (job.get("city") or "").strip()
     city_a = city_ar(city) or "مصر"
