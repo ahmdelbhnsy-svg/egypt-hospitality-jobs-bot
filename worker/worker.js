@@ -427,11 +427,10 @@ async function parkSub(env, sub) {
 // the repo, not in a timer inside this request: a person closes Telegram right
 // after they join, and a delay held open by their own request would die with it.
 const WELCOME_PATH = "data/welcome_queue.json";
-// Welcome to the first post: fifteen seconds. The rest step nine minutes, so
-// the whole pack is done at 27:15 - inside the first half hour.
-const WELCOME_FIRST_SEC = 15;
-// Nine minutes between posts: 15s, then 9, 9, 9 minutes.
-const WELCOME_STEP_MIN = 9;
+// The gap before each post, measured from the message before it: the welcome
+// to the first is fifteen seconds, then five, ten and fifteen minutes. The whole
+// pack is done thirty minutes and fifteen seconds after the welcome.
+const WELCOME_GAPS_MS = [15 * 1000, 5 * 60000, 10 * 60000, 15 * 60000];
 const DM_MIN_GAP_MIN = 30;
 
 function ghDecode(data) {
@@ -514,10 +513,10 @@ async function queueWelcome(env, chatId, sub) {
   if (sub.news_on !== false) kinds.push("news");
   const now = Date.now();
   const due = [];
-  let at = now + WELCOME_FIRST_SEC * 1000;
+  let at = now;
   for (let i = 0; i < kinds.length; i += 1) {
+    at += WELCOME_GAPS_MS[i] || WELCOME_GAPS_MS[WELCOME_GAPS_MS.length - 1];
     due.push(new Date(at).toISOString());
-    at += WELCOME_STEP_MIN * 60000;
   }
   const entry = {
     // The moment the welcome went out: the schedule is measured from here, and
@@ -555,7 +554,7 @@ async function flushWelcome(env) {
       const index = entry.i;
       entry.i += 1;
       if (entry.i < due.length) {
-        entry.due[entry.i] = new Date(now + WELCOME_STEP_MIN * 60000).toISOString();
+        entry.due[entry.i] = new Date(now + (WELCOME_GAPS_MS[entry.i] || WELCOME_GAPS_MS[WELCOME_GAPS_MS.length - 1])).toISOString();
         keep.push(entry);
       } else {
         doc.pacing[String(entry.chat_id)] = new Date(now + DM_MIN_GAP_MIN * 60000).toISOString();
