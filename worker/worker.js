@@ -194,6 +194,30 @@ async function countSubs(env) {
 
 
 const ADMIN_CHAT_ID = "464712728";
+const WORKER_ORIGIN = "https://egypt-hospitality-bot.ahmd-elbhnsy.workers.dev";
+
+// Every message carries the design. Banners are rendered once on the Python
+// side and stored in KV, so the Worker sends them by URL and keeps the text as
+// the caption; the buttons ride under a short banner, never under a tall card.
+async function sendCard(env, chatId, key, text, markup) {
+  const plain = { chat_id: chatId, text, parse_mode: "HTML" };
+  if (markup) plain.reply_markup = markup;
+  let has = null;
+  try { has = await env.SUBS.get("asset:" + key, { type: "arrayBuffer" }); } catch (e) { has = null; }
+  if (!has) return tg(env, "sendMessage", plain);
+  const payload = { chat_id: chatId, photo: WORKER_ORIGIN + "/asset/" + key };
+  if (text && text.length <= 1024) {
+    payload.caption = text;
+    payload.parse_mode = "HTML";
+  }
+  if (markup) payload.reply_markup = markup;
+  const res = await tg(env, "sendPhoto", payload);
+  if (res && res.ok) {
+    if (!payload.caption) await tg(env, "sendMessage", plain);
+    return res;
+  }
+  return tg(env, "sendMessage", plain);
+}
 
 // -------------------------------------------------------------- feedback ---
 // A complaint, a problem or a suggestion: the type is a tap, the text is one
@@ -832,10 +856,10 @@ async function handleUpdate(env, update, ctx) {
     await putSub(env, chatId, sub);
     if (sub.lang) await applyMenu(env, chatId, sub.lang, String(chatId) === ADMIN_CHAT_ID);
     if (!sub.lang) {
-      await tg(env, "sendMessage", { chat_id: chatId, text: TEXT.choose, parse_mode: "HTML", reply_markup: langKeyboard() });
+      await sendCard(env, chatId, "banner-choose", TEXT.choose, langKeyboard());
     } else {
       const n = await countSubs(env);
-      await tg(env, "sendMessage", { chat_id: chatId, text: pickN(TEXT.welcome, lang, n), parse_mode: "HTML", reply_markup: settingsKeyboard(sub) });
+      await sendCard(env, chatId, "banner-welcome", pickN(TEXT.welcome, lang, n), settingsKeyboard(sub));
     }
     return;
   }
@@ -1054,6 +1078,24 @@ export default {
         out.push({ message_id: k.name.slice(prefix.length), counts });
       }
       return Response.json({ chat, reactions: out });
+    }
+    if (url.pathname.startsWith("/asset/")) {
+      const key = url.pathname.slice("/asset/".length);
+      const buf = await env.SUBS.get("asset:" + key, { type: "arrayBuffer" });
+      if (!buf) return new Response("not found", { status: 404 });
+      return new Response(buf, {
+        headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" },
+      });
+    }
+    if (url.pathname === "/asset" && request.method === "POST") {
+      if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
+        return new Response("forbidden", { status: 403 });
+      }
+      const key = url.searchParams.get("key");
+      if (!key) return new Response("bad", { status: 400 });
+      const buf = await request.arrayBuffer();
+      await env.SUBS.put("asset:" + key, buf);
+      return Response.json({ ok: true, key, bytes: buf.byteLength });
     }
     if (url.pathname === "/log") {
       if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {

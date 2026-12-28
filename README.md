@@ -241,6 +241,20 @@ render fails, the post still goes out as text and the log says
 `card failed, sending text: ...`. `card_day` in state records the day the first
 card went out.
 
+## Banners for messages that carry buttons
+
+`brand/make_banner.py` renders a 1080x620 banner in the same system (ground,
+glass panel, bronze border, band with the contact row on two lines). It is for
+messages whose point is a button: the language chooser, the welcome, settings,
+links, the feedback prompt and its thank-you. Banners are uploaded once to the
+Worker (`POST /asset?key=banner-...`, header `x-bot-secret`) and served from KV
+at `GET /asset/<key>`; the Worker sends them with `sendPhoto` and the message
+text as the caption, so the buttons sit right under a short banner instead of
+below a tall card. If an asset is missing the Worker falls back to plain text.
+
+Standing rule from the owner, 28 December: every message the bot sends carries
+the design - channel, group, subscriber DMs, welcome, confirmations.
+
 ## Known limitations
 
 - The "channel" is a **supergroup**, not a channel. Telegram shows no view counts
