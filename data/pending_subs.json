@@ -26,10 +26,13 @@
   "updated_at": "2026-12-28T10:56:59.057Z"
  },
  {
-  "jobs_on": true,
-  "news_on": true,
-  "active": true,
   "chat_id": "999999995",
-  "updated_at": "2026-12-28T10:57:33.732Z"
+  "jobs_on": false,
+  "news_on": false,
+  "lang": null,
+  "active": true,
+  "tips_on": false,
+  "market_on": false,
+  "updated_at": "2026-12-28T10:57:36.655Z"
  }
 ]
