@@ -519,6 +519,9 @@ async function queueWelcome(env, chatId, sub) {
     at += WELCOME_STEP_MIN * 60000;
   }
   const entry = {
+    // The moment the welcome went out: the schedule is measured from here, and
+    // keeping it makes the gap checkable afterwards instead of assumed.
+    queued_at: new Date(now).toISOString(),
     chat_id: String(chatId), lang: sub.lang || "both",
     jobs_on: sub.jobs_on !== false, news_on: sub.news_on !== false,
     kinds, due, i: 0,
