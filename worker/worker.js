@@ -148,14 +148,32 @@ async function handleUpdate(env, update) {
     let sub = (await getSub(env, chatId)) || { jobs_on: true, news_on: true };
     const data = q.data || "";
     if (data.startsWith("l:")) {
-      sub.lang = data.slice(2);
+      const wanted = data.slice(2);
+      const changed = sub.lang !== wanted;
+      sub.lang = wanted;
       await putSub(env, chatId, sub);
+      // Picking the language already chosen changes nothing on screen.
+      if (!changed) return;
       const n = await countSubs(env);
+      const text = pickN(TEXT.welcome, sub.lang, n);
+      const markup = settingsKeyboard(sub);
+      // Redraw the message he is looking at instead of stacking a new welcome
+      // under it. Only fall back to a fresh message if that edit cannot land.
+      if (q.message && q.message.message_id) {
+        const edited = await tg(env, "editMessageText", {
+          chat_id: chatId,
+          message_id: q.message.message_id,
+          text,
+          parse_mode: "HTML",
+          reply_markup: markup,
+        });
+        if (edited && edited.ok) return;
+      }
       await tg(env, "sendMessage", {
         chat_id: chatId,
-        text: pickN(TEXT.welcome, sub.lang, n),
+        text,
         parse_mode: "HTML",
-        reply_markup: settingsKeyboard(sub),
+        reply_markup: markup,
       });
     } else if (data.startsWith("t:")) {
       const feed = data.slice(2);
