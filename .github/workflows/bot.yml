@@ -43,6 +43,8 @@ jobs:
           git config user.name "egypt-hospitality-bot"
           git config user.email "bot@egypthospitality.org"
           git add -A data
+          # The welcome queue belongs to the Worker, which commits it itself.
+          git reset -q -- data/welcome_queue.json 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "no state change"
             exit 0

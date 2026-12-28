@@ -168,7 +168,23 @@ def sync_worker_subscribers(bot, store, config):
         for chat_id in list(local.keys()):
             if chat_id not in live:
                 store.deactivate(chat_id)
-    log("subscribers synced from worker: %d" % len(live))
+    pacing = {}
+    for entry in payload.get("subscribers") or []:
+        if entry.get("next_at"):
+            pacing[str(entry.get("chat_id"))] = entry["next_at"]
+    # The welcome queue in the repo knows the gaps of people whose KV record the
+    # Worker could not write, so it is the fuller picture of the two.
+    queue_path = os.path.join(getattr(store, "path", "data"), "welcome_queue.json")
+    if os.path.exists(queue_path):
+        try:
+            with open(queue_path, encoding="utf-8") as handle:
+                doc = json.load(handle) or {}
+            for chat_id, iso in (doc.get("pacing") or {}).items():
+                pacing[str(chat_id)] = iso
+        except (OSError, ValueError):
+            pass
+    store.set_state("welcome_pacing", json.dumps(pacing))
+    log("subscribers synced from worker: %d (%d still in a welcome gap)" % (len(live), len(pacing)))
 
 
 def newest_open(store, kind, limit):
@@ -556,13 +572,32 @@ def crawl_news(store):
 
 # -------------------------------------------------------------- broadcasting ---
 
+def pacing_clear(store, chat_id):
+    """False while this chat is still inside the gap the Worker set after its
+    welcome posts, so a broadcast never lands closer than half an hour."""
+    raw = store.get_state("welcome_pacing") or ""
+    if not raw:
+        return True
+    try:
+        table = json.loads(raw)
+    except ValueError:
+        return True
+    iso = (table or {}).get(str(chat_id)) or ""
+    if not iso:
+        return True
+    try:
+        return datetime.fromisoformat(str(iso).replace("Z", "+00:00")) <= datetime.now(timezone.utc)
+    except ValueError:
+        return True
+
+
 def recipients(store, config, feed):
     if config.mode == "test":
         if not config.owner:
             log("MODE=test but OWNER_CHAT_ID empty")
             return []
         return [{"chat_id": int(config.owner), "lang": None}]
-    return store.active_subscribers(feed)
+    return [p for p in store.active_subscribers(feed) if pacing_clear(store, p.get("chat_id"))]
 
 
 def channel_budget(store):

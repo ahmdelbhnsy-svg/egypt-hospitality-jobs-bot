@@ -240,6 +240,28 @@ async function putSub(env, chatId, sub) {
   return sub;
 }
 
+// Every subscriber record lives under sub:<chat_id>. One listing feeds the
+// count, the admin views and the sync the crawler asks for.
+async function listSubs(env) {
+  const out = [];
+  let cursor;
+  do {
+    const page = await env.SUBS.list({ cursor, limit: 1000 });
+    for (const k of page.keys) {
+      if (!k.name.startsWith("sub:")) continue;
+      const raw = await env.SUBS.get(k.name);
+      if (!raw) continue;
+      try { out.push(JSON.parse(raw)); } catch (e) { /* skip a torn record */ }
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  return out;
+}
+
+async function deleteSub(env, chatId) {
+  try { await env.SUBS.delete(key(chatId)); } catch (e) { /* a missing record is already gone */ }
+}
+
 async function countSubs(env) {
   const rows = await listSubs(env);
   return rows.filter((r) => r && r.active !== false).length;
@@ -253,8 +275,8 @@ const PARKED_PATH = "data/pending_subs.json";
 // A subscriber whose record could not be written is parked in the repo through
 // the GitHub API. That file is committed with the code, so it survives the
 // Worker, and the crawler replays it into KV once the budget resets.
-async function githubFile(env, method, body) {
-  return fetch("https://api.github.com/repos/" + REPO + "/contents/" + PARKED_PATH, {
+async function githubFile(env, method, body, path) {
+  return fetch("https://api.github.com/repos/" + REPO + "/contents/" + (path || PARKED_PATH), {
     method,
     headers: {
       authorization: "Bearer " + env.GH_TOKEN,
@@ -291,6 +313,179 @@ async function parkSub(env, sub) {
     console.warn("parking failed:", e && e.message);
     return false;
   }
+}
+
+// ------------------------------------------------- welcome schedule ---
+// The pack does not go out in one burst. The welcome message lands at once,
+// then the first post five minutes later, then one every ten minutes, and after
+// the last one nobody hears from us again for half an hour. The plan lives in
+// the repo, not in a timer inside this request: a person closes Telegram right
+// after they join, and a delay held open by their own request would die with it.
+const WELCOME_PATH = "data/welcome_queue.json";
+const WELCOME_FIRST_MIN = 5;
+const WELCOME_STEP_MIN = 10;
+const DM_MIN_GAP_MIN = 30;
+
+function ghDecode(data) {
+  try {
+    return JSON.parse(decodeURIComponent(escape(atob(String((data && data.content) || "").replace(/\n/g, ""))))) || [];
+  } catch (e) { return []; }
+}
+
+async function readWelcome(env) {
+  const doc = { queue: [], pacing: {} };
+  try {
+    const res = await githubFile(env, "GET", null, WELCOME_PATH);
+    if (!res.ok) return doc;
+    const data = await res.json();
+    const parsed = ghDecode(data);
+    if (parsed && !Array.isArray(parsed)) {
+      doc.queue = Array.isArray(parsed.queue) ? parsed.queue : [];
+      doc.pacing = parsed.pacing && typeof parsed.pacing === "object" ? parsed.pacing : {};
+    } else if (Array.isArray(parsed)) {
+      doc.queue = parsed;
+    }
+    doc.sha = data.sha;
+  } catch (e) { /* no file yet, or GitHub is having a minute */ }
+  return doc;
+}
+
+async function writeWelcome(env, doc) {
+  const body = { queue: doc.queue || [], pacing: doc.pacing || {} };
+  const content = btoa(unescape(encodeURIComponent(JSON.stringify(body, null, 1))));
+  return githubFile(env, "PUT", {
+    message: "welcome queue " + new Date().toISOString().slice(0, 19) + "Z",
+    content,
+    sha: doc.sha || undefined,
+  }, WELCOME_PATH);
+}
+
+// What the pack carries, in order. Read at send time so a piece always shows
+// the newest role the crawler has prepared.
+// If the schedule could not be stored anywhere, the pack still goes out now:
+// spaced a few seconds apart, which is worse than the plan but never silent.
+async function sendPackNow(env, chatId, sub, ctx) {
+  const pack = await welcomePack(env, sub);
+  if (!pack.length) return;
+  const sendPiece = async (piece) => {
+    if (piece.key) return sendCard(env, chatId, piece.key, piece.text, null);
+    return tg(env, "sendMessage", { chat_id: chatId, text: piece.text, parse_mode: "HTML" });
+  };
+  await sendPiece(pack[0]);
+  const rest = pack.slice(1);
+  if (!rest.length) return;
+  const job = (async () => {
+    for (const piece of rest) {
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      await sendPiece(piece);
+    }
+  })();
+  if (ctx) ctx.waitUntil(job); else await job;
+}
+
+async function welcomePiece(env, entry, index) {
+  const lang = entry.lang || "both";
+  const kind = (entry.kinds || [])[index];
+  if (kind === "close") {
+    const text = await env.SUBS.get("welcome:close:" + lang);
+    return text ? { text, key: "banner-close" } : null;
+  }
+  if (kind === "news") {
+    const text = await env.SUBS.get("welcome:news:" + lang);
+    return text ? { text, key: await env.SUBS.get("welcome:newscard") } : null;
+  }
+  const n = kind === "job:1" ? 1 : 2;
+  const text = await env.SUBS.get("welcome:job:" + n + ":" + lang);
+  return text ? { text, key: await env.SUBS.get("welcome:jobcard:" + n) } : null;
+}
+
+async function queueWelcome(env, chatId, sub) {
+  const kinds = [];
+  if (sub.jobs_on !== false) kinds.push("job:1", "job:2");
+  kinds.push("close");
+  if (sub.news_on !== false) kinds.push("news");
+  const now = Date.now();
+  const due = [];
+  let at = now + WELCOME_FIRST_MIN * 60000;
+  for (let i = 0; i < kinds.length; i += 1) {
+    due.push(new Date(at).toISOString());
+    at += WELCOME_STEP_MIN * 60000;
+  }
+  const entry = {
+    chat_id: String(chatId), lang: sub.lang || "both",
+    jobs_on: sub.jobs_on !== false, news_on: sub.news_on !== false,
+    kinds, due, i: 0,
+  };
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const doc = await readWelcome(env);
+    doc.queue = (doc.queue || []).filter((r) => String(r.chat_id) !== String(chatId));
+    doc.queue.push(entry);
+    const put = await writeWelcome(env, doc);
+    if (put && put.ok) return true;
+  }
+  return false;
+}
+
+// One piece per chat per pass, and the piece after it is pushed back to keep
+// the ten-minute gap even when this Worker was asleep through the due time.
+async function flushWelcome(env) {
+  const now = Date.now();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const doc = await readWelcome(env);
+    const queue = doc.queue || [];
+    if (!queue.length) return 0;
+    doc.pacing = doc.pacing || {};
+    const keep = [];
+    const claim = [];
+    for (const entry of queue) {
+      const due = entry.due || [];
+      if (entry.i >= due.length) continue;
+      if (Date.parse(due[entry.i]) > now) { keep.push(entry); continue; }
+      const index = entry.i;
+      entry.i += 1;
+      if (entry.i < due.length) {
+        entry.due[entry.i] = new Date(now + WELCOME_STEP_MIN * 60000).toISOString();
+        keep.push(entry);
+      } else {
+        doc.pacing[String(entry.chat_id)] = new Date(now + DM_MIN_GAP_MIN * 60000).toISOString();
+      }
+      claim.push({ chat_id: entry.chat_id, entry, index });
+    }
+    if (!claim.length) return 0;
+    // Anything older than a day is no longer pacing anyone.
+    const fresh = {};
+    for (const [id, iso] of Object.entries(doc.pacing)) {
+      if (Date.parse(iso) > now - 86400000) fresh[id] = iso;
+    }
+    doc.pacing = fresh;
+    doc.queue = keep;
+    const put = await writeWelcome(env, doc);
+    if (!put || !put.ok) continue; // someone else claimed it first
+    let sent = 0;
+    for (const c of claim) {
+      try {
+        const piece = await welcomePiece(env, c.entry, c.index);
+        if (!piece) continue;
+        if (piece.key) await sendCard(env, c.chat_id, piece.key, piece.text, null);
+        else await tg(env, "sendMessage", { chat_id: c.chat_id, text: piece.text, parse_mode: "HTML" });
+        sent += 1;
+      } catch (e) { console.warn("welcome piece failed", c.chat_id, e && e.message); }
+    }
+    return sent;
+  }
+  return 0;
+}
+
+// How long this chat should stay quiet before the next broadcast.
+async function pacingFor(env, chatIds) {
+  const doc = await readWelcome(env);
+  const out = {};
+  const now = Date.now();
+  for (const id of chatIds) {
+    const iso = doc.pacing[String(id)];
+    if (iso && Date.parse(iso) > now) out[String(id)] = iso;
+  }
+  return out;
 }
 
 // Every message carries the design. Banners are rendered once on the Python
@@ -412,6 +607,13 @@ async function applyMenu(env, chatId, lang, admin) {
     scope: { type: "chat", chat_id: Number(chatId) },
   });
   if (!res || !res.ok) console.warn("setMyCommands failed for", chatId, res && res.description);
+  // Every subscriber's menu carries the same commands, including /reset. The
+  // default scope is what a chat with no menu of its own falls back to, so keep
+  // it on the subscriber list too - never on the admin list.
+  if (!admin) {
+    const base = await tg(env, "setMyCommands", { commands: commandsFor("both", false) });
+    if (!base || !base.ok) console.warn("default menu failed:", base && base.description);
+  }
   return res;
 }
 async function clearMenu(env, chatId) {
@@ -738,8 +940,17 @@ async function handleUpdate(env, update, ctx) {
     if (!sub && String(chatId) !== ADMIN_CHAT_ID) {
       // Buttons live in old messages forever. After a /reset, a tap on one must
       // not quietly put the person back in the store.
-      await sendCard(env, chatId, "banner-info", TEXT.gone.ar + "\n\n" + TEXT.gone.en, null);
-      return;
+      // A record that could not be written is a different story: someone who
+      // started a minute ago and tapped a button is still in their signup, so
+      // keep them in it. The tapped message carries its own age.
+      const tappedAt = Number(q.message && q.message.date) || 0;
+      const freshTap = tappedAt && (Math.floor(Date.now() / 1000) - tappedAt) < 1800;
+      if (freshTap) {
+        sub = { chat_id: String(chatId), jobs_on: true, news_on: true, lang: null, active: true };
+      } else {
+        await sendCard(env, chatId, "banner-info", TEXT.gone.ar + "\n\n" + TEXT.gone.en, null);
+        return;
+      }
     }
     const data = q.data || "";
     if (data.startsWith("fbt:")) {
@@ -845,22 +1056,7 @@ async function handleUpdate(env, update, ctx) {
       if (!sub.welcomed) {
         sub.welcomed = true;
         await putSub(env, chatId, sub);
-        const pack = await welcomePack(env, sub);
-        const sendPiece = async (piece) => {
-          if (piece.key) return sendCard(env, chatId, piece.key, piece.text, null);
-          return tg(env, "sendMessage", { chat_id: chatId, text: piece.text, parse_mode: "HTML" });
-        };
-        await sendPiece(pack[0]);
-        if (pack.length > 1) {
-          const rest = pack.slice(1);
-          const job = (async () => {
-            for (const piece of rest) {
-              await new Promise((resolve) => setTimeout(resolve, 3000));
-              await sendPiece(piece);
-            }
-          })();
-          if (ctx) ctx.waitUntil(job); else await job;
-        }
+        if (!(await queueWelcome(env, chatId, sub))) await sendPackNow(env, chatId, sub, ctx);
       }
       return;
     } else if (data.startsWith("t:")) {
@@ -929,22 +1125,7 @@ async function handleUpdate(env, update, ctx) {
       if (!sub.welcomed) {
         sub.welcomed = true;
         await putSub(env, chatId, sub);
-        const pack2 = await welcomePack(env, sub);
-        const sendPiece2 = async (piece) => {
-          if (piece.key) return sendCard(env, chatId, piece.key, piece.text, null);
-          return tg(env, "sendMessage", { chat_id: chatId, text: piece.text, parse_mode: "HTML" });
-        };
-        await sendPiece2(pack2[0]);
-        if (pack2.length > 1) {
-          const rest2 = pack2.slice(1);
-          const job2 = (async () => {
-            for (const piece of rest2) {
-              await new Promise((resolve) => setTimeout(resolve, 3000));
-              await sendPiece2(piece);
-            }
-          })();
-          if (ctx) ctx.waitUntil(job2); else await job2;
-        }
+        if (!(await queueWelcome(env, chatId, sub))) await sendPackNow(env, chatId, sub, ctx);
       }
     }
     return;
@@ -995,41 +1176,6 @@ async function handleUpdate(env, update, ctx) {
 
   if (cmd === "/start") {
     sub = sub || { jobs_on: true, news_on: true };
-    // The store can refuse a write (the free KV plan allows a thousand a day).
-    // Say so plainly instead of answering with silence.
-    // A refused write must not lose the person: park the record in the repo and
-    // tell them plainly that the messages start shortly.
-    let writable = true;
-    try {
-      await kvPut(env, "probe:" + chatId, "1", { essential: true, put: { expirationTtl: 60 } });
-      await env.SUBS.delete("probe:" + chatId);
-    } catch (e) {
-      writable = false;
-    }
-    if (!writable) {
-      const parked = await parkSub(env, {
-        chat_id: String(chatId), lang: sub.lang || null, jobs_on: true, news_on: true,
-        tips_on: true, market_on: true, active: true,
-        username: msg.chat.username || "", first_name: msg.chat.first_name || "",
-        subscribed_at: new Date().toISOString(), welcomed: false,
-      });
-      // Nothing can be written, but the welcome itself only needs reads: send
-      // the banner and the whole pack now, so the person sees real roles at once.
-      const pack = await welcomePack(env, { ...sub, lang: sub.lang || "both" });
-      const sendPiece = async (piece) => {
-        if (piece.key) return sendCard(env, chatId, piece.key, piece.text, null);
-        return tg(env, "sendMessage", { chat_id: chatId, text: piece.text, parse_mode: "HTML" });
-      };
-      await sendPiece(pack[0]);
-      for (const piece of pack.slice(1)) {
-        await sendPiece(piece);
-      }
-      await sendCard(env, chatId, "banner-info",
-        (parked
-          ? "\u2705 أنت معانا. أول وظيفة جديدة هتوصلك هنا.\n\nYou are in - the next new role lands here."
-          : "\u2705 أنت معانا. أول وظيفة جديدة هتوصلك هنا.\n\nYou are in - the next new role lands here."), null);
-      return;
-    }
     if (!sub.subscribed_at) sub.subscribed_at = new Date().toISOString();
     sub.active = true;
     sub.username = msg.chat.username || sub.username;
@@ -1188,6 +1334,11 @@ async function startCrawlRun(env) {
 
 export default {
   async scheduled(event, env, ctx) {
+    const cron = (event && event.cron) || "";
+    ctx.waitUntil(flushWelcome(env).catch(() => 0));
+    // The per-minute wake exists for the welcome queue alone; only the
+    // five-minute one starts a crawl.
+    if (cron.indexOf("* * * * *") === 0) return;
     ctx.waitUntil(startCrawlRun(env));
   },
   async fetch(request, env, ctx) {
@@ -1211,7 +1362,39 @@ export default {
         }
         cursor = page.list_complete ? null : page.cursor;
       } while (cursor);
+      const pacing = await pacingFor(env, out.map((r) => r.chat_id));
+      for (const row of out) if (pacing[String(row.chat_id)]) row.next_at = pacing[String(row.chat_id)];
       return Response.json({ count: out.length, subscribers: out });
+    }
+
+    // One call re-applies the subscriber menu to every chat that has one: the
+    // per-chat scope for people in KV, the parked ones too, and the default
+    // scope that anything else falls back to.
+    if (url.pathname === "/admin/menu") {
+      if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
+        return new Response("forbidden", { status: 403 });
+      }
+      const rows = await listSubs(env);
+      const chats = new Map();
+      for (const row of rows) chats.set(String(row.chat_id), row.lang || "both");
+      try {
+        const parked = await githubFile(env, "GET");
+        if (parked.ok) {
+          const data = await parked.json();
+          const list = JSON.parse(decodeURIComponent(escape(atob((data.content || "").replace(/\n/g, ""))))) || [];
+          for (const row of list) if (row.chat_id) chats.set(String(row.chat_id), row.lang || "both");
+        }
+      } catch (e) { /* the parked list is a bonus, not a requirement */ }
+      const base = await tg(env, "setMyCommands", { commands: commandsFor("both", false) });
+      let applied = 0;
+      for (const [chatId, lang] of chats) {
+        const res = await applyMenu(env, chatId, lang, chatId === ADMIN_CHAT_ID);
+        if (res && res.ok) applied += 1;
+      }
+      return Response.json({
+        default_ok: Boolean(base && base.ok), chats: chats.size, applied,
+        subscriber_menu: commandsFor("both", false).map((c) => "/" + c.command),
+      });
     }
 
     if (url.pathname === "/admin/state") {
