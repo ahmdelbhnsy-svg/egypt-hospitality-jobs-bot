@@ -132,6 +132,14 @@ const TEXT = {
           : "I will send you hospitality and tourism news from Egypt as soon as it is published.") +
       "\n\n• /settings to change this at any time\n• /links all our channels\n\nSubscribers so far: <b>" + n + "</b>",
   },
+  reset: {
+    ar: "تم مسح اشتراكك \u2705\nمفيش أي حاجة متسجلة عنك دلوقتي. لو عايز تبدأ من الأول ابعت /start",
+    en: "Your record is erased \u2705\nNothing is stored about you now. Send /start to begin again.",
+  },
+  gone: {
+    ar: "مفيش اشتراك مسجل عندك دلوقتي. ابعت /start عشان تبدأ.",
+    en: "You are not subscribed right now. Send /start to begin.",
+  },
   help: {
     ar: "<b>البوت بيعمل إيه؟</b>\nبيراقب صفحات التوظيف الرسمية للفنادق ومجموعات الضيافة في مصر، ومواقع الأخبار المصرية، وأول ما ينزل جديد بيبعتهولك هنا.\n\n/start الاشتراك\n/settings اللغة والاختيارات\n/links قنواتنا\n/stop إيقاف الرسائل",
     en: "<b>What this bot does</b>\nIt watches the official careers sites of hotel groups in Egypt and Egyptian news feeds, and sends you anything new here.\n\n/start subscribe\n/settings language and feeds\n/links our channels\n/stop stop messages",
@@ -291,7 +299,17 @@ async function handleUpdate(env, update) {
     const chatId = q.message && q.message.chat ? q.message.chat.id : null;
     if (!chatId) return;
     await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
-    let sub = (await getSub(env, chatId)) || { jobs_on: true, news_on: true };
+    let sub = await getSub(env, chatId);
+    if (!sub) {
+      // Buttons live in old messages forever. After a /reset, a tap on one must
+      // not quietly put the person back in the store.
+      await tg(env, "sendMessage", {
+        chat_id: chatId,
+        text: TEXT.gone.ar + "\n\n" + TEXT.gone.en,
+        parse_mode: "HTML",
+      });
+      return;
+    }
     const data = q.data || "";
     if (data.startsWith("l:")) {
       const wanted = data.slice(2);
@@ -411,6 +429,23 @@ async function handleUpdate(env, update) {
     if (String(chatId) !== ADMIN_CHAT_ID) return;
     const report = await subsReport(env);
     await tg(env, "sendMessage", { chat_id: chatId, text: report, parse_mode: "HTML" });
+    return;
+  }
+  if (cmd === "/reset") {
+    if (!sub) {
+      await tg(env, "sendMessage", {
+        chat_id: chatId,
+        text: TEXT.gone.ar + "\n\n" + TEXT.gone.en,
+        parse_mode: "HTML",
+      });
+      return;
+    }
+    await env.SUBS.delete(key(chatId));
+    await tg(env, "sendMessage", {
+      chat_id: chatId,
+      text: pick(TEXT.reset, sub.lang || "both"),
+      parse_mode: "HTML",
+    });
     return;
   }
   if (cmd === "/stop") {
