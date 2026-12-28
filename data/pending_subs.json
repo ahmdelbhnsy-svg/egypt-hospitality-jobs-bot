@@ -30,8 +30,9 @@
   "chat_id": "464712728",
   "jobs_on": true,
   "news_on": true,
-  "lang": "both",
+  "lang": null,
   "active": true,
-  "updated_at": "2026-12-28T11:20:56.947Z"
+  "welcomed": true,
+  "updated_at": "2026-12-28T11:20:58.911Z"
  }
 ]
