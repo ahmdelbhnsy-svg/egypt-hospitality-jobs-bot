@@ -52,5 +52,14 @@
   "tips_on": false,
   "market_on": false,
   "welcomed": true
+ },
+ {
+  "jobs_on": true,
+  "news_on": true,
+  "subscribed_at": "2026-12-28T11:35:53.246Z",
+  "active": true,
+  "first_name": "Angy",
+  "chat_id": "5044276554",
+  "updated_at": "2026-12-28T11:35:53.246Z"
  }
 ]
