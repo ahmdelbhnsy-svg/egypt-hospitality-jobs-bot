@@ -60,7 +60,8 @@
   "active": true,
   "first_name": "Angy",
   "chat_id": "5044276554",
-  "updated_at": "2026-12-28T11:36:57.875Z",
-  "lang": "both"
+  "updated_at": "2026-12-28T11:36:59.352Z",
+  "lang": "both",
+  "market_on": false
  }
 ]
