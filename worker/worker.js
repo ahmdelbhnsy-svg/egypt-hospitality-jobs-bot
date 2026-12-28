@@ -505,14 +505,27 @@ async function welcomePiece(env, entry, index) {
   // a role that lands between two pieces is the one that goes out. The schedule
   // carries only the kind; the content is read here, at send time.
   const sent = entry.sent_uids || [];
-  for (const n of [1, 2]) {
-    const uid = (await env.SUBS.get("welcome:job:" + n + ":uid")) || ("slot:" + n);
-    if (sent.includes(uid)) continue;
-    const text = await env.SUBS.get("welcome:job:" + n + ":" + lang);
-    if (!text) continue;
-    return { text, key: await env.SUBS.get("welcome:jobcard:" + n), uid };
+  // Newest first, and only what this chat has not had. If everything on offer is
+  // already sent, the newest one goes again: a slot is never left empty.
+  for (const pass of ["unsent", "repeat"]) {
+    for (const n of [1, 2]) {
+      const uid = (await env.SUBS.get("welcome:job:" + n + ":uid")) || ("slot:" + n);
+      if (pass === "unsent" && sent.includes(uid)) continue;
+      if (pass === "repeat" && !sent.includes(uid)) continue;
+      const text = await env.SUBS.get("welcome:job:" + n + ":" + lang);
+      if (!text) continue;
+      return { text, key: await env.SUBS.get("welcome:jobcard:" + n), uid };
+    }
   }
   return null;
+}
+
+// The last resort for a slot with nothing behind it at all: say so plainly
+// rather than let a scheduled message disappear.
+function welcomeFallback(lang) {
+  if (lang === "en") return "Nothing new has landed in this moment. The next role reaches you here the second it is out.";
+  if (lang === "ar") return "مفيش جديد في اللحظة دي. أول وظيفة تنزل هتوصلك هنا على طول.";
+  return "مفيش جديد في اللحظة دي. أول وظيفة تنزل هتوصلك هنا على طول.\n\nNothing new has landed in this moment. The next role reaches you here the second it is out.";
 }
 
 async function queueWelcome(env, chatId, sub) {
@@ -587,8 +600,7 @@ async function flushWelcome(env) {
     let sent = 0;
     for (const c of claim) {
       try {
-        const piece = c.piece;
-        if (!piece) continue;
+        const piece = c.piece || { text: welcomeFallback(c.entry.lang || "both"), key: null };
         if (piece.key) await sendCard(env, c.chat_id, piece.key, piece.text, null);
         else await tg(env, "sendMessage", { chat_id: c.chat_id, text: piece.text, parse_mode: "HTML" });
         sent += 1;
