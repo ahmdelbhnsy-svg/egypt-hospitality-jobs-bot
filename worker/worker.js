@@ -142,6 +142,42 @@ async function countSubs(env) {
 
 const ADMIN_CHAT_ID = "464712728";
 
+// The first message a new subscriber gets: real roles, right away, so joining
+// is never followed by silence. The crawl renders the packs into KV after each
+// run; the Worker only picks and sends them.
+async function welcomePack(env, sub) {
+  const lang = sub.lang || "both";
+  const jobs = await env.SUBS.get("welcome:jobs:" + lang);
+  const news = await env.SUBS.get("welcome:news:" + lang);
+  const jobsOn = sub.jobs_on !== false;
+  const newsOn = sub.news_on !== false;
+  const head = lang === "en"
+    ? "\u{1F44B} <b>Here is what is open right now</b>"
+    : lang === "ar"
+      ? "\u{1F44B} <b>أول اللي مفتوح دلوقتي</b>"
+      : "\u{1F44B} <b>أول اللي مفتوح دلوقتي / Here is what is open right now</b>";
+  const blocks = [];
+  if (jobsOn && jobs) blocks.push(jobs);
+  if (newsOn && news && (blocks.join("\n\n").length + news.length) < 3800) blocks.push(news);
+  if (!blocks.length) {
+    const empty = lang === "en"
+      ? "Nothing is open right now. The first roles will arrive here the moment they are found."
+      : lang === "ar"
+        ? "مفيش وظائف متاحة دلوقتي. أول ما نلاقي وظائف جديدة هتوصلك هنا."
+        : "مفيش وظائف متاحة دلوقتي. أول ما نلاقي وظائف جديدة هتوصلك هنا.\n\nNothing is open right now - the first roles will arrive here the moment they are found.";
+    return head + "\n\n" + empty;
+  }
+  return head + "\n\n" + blocks.join("\n\n");
+}
+
+function feedState(sub, lang) {
+  const jobs = sub.jobs_on !== false, news = sub.news_on !== false;
+  if (lang === "en") return "jobs: " + (jobs ? "on \u2705" : "off \u274C") + " · news: " + (news ? "on \u2705" : "off \u274C");
+  if (lang === "ar") return "وظائف: " + (jobs ? "شغالة \u2705" : "مقفولة \u274C") + " · أخبار: " + (news ? "شغالة \u2705" : "مقفولة \u274C");
+  return "وظائف: " + (jobs ? "شغالة \u2705" : "مقفولة \u274C") + " · أخبار: " + (news ? "شغالة \u2705" : "مقفولة \u274C") +
+    "\njobs: " + (jobs ? "on \u2705" : "off \u274C") + " · news: " + (news ? "on \u2705" : "off \u274C");
+}
+
 function when(iso) {
   if (!iso) return "unknown";
   const d = new Date(iso);
@@ -232,7 +268,14 @@ async function handleUpdate(env, update) {
           parse_mode: "HTML",
           reply_markup: markup,
         });
-        if (edited && edited.ok) return;
+        if (edited && edited.ok) {
+          if (!sub.welcomed) {
+            sub.welcomed = true;
+            await putSub(env, chatId, sub);
+            await tg(env, "sendMessage", { chat_id: chatId, text: await welcomePack(env, sub), parse_mode: "HTML" });
+          }
+          return;
+        }
       }
       await tg(env, "sendMessage", {
         chat_id: chatId,
@@ -240,16 +283,31 @@ async function handleUpdate(env, update) {
         parse_mode: "HTML",
         reply_markup: markup,
       });
+      if (!sub.welcomed) {
+        sub.welcomed = true;
+        await putSub(env, chatId, sub);
+        await tg(env, "sendMessage", { chat_id: chatId, text: await welcomePack(env, sub), parse_mode: "HTML" });
+      }
     } else if (data.startsWith("t:")) {
       const feed = data.slice(2);
       if (feed === "jobs") sub.jobs_on = sub.jobs_on === false;
       if (feed === "news") sub.news_on = sub.news_on === false;
       await putSub(env, chatId, sub);
-      await tg(env, "editMessageReplyMarkup", {
+      const stateText = pick(TEXT.settings, sub.lang || "both") + "\n\n" + feedState(sub, sub.lang || "both");
+      const redrawn = await tg(env, "editMessageText", {
         chat_id: chatId,
         message_id: q.message.message_id,
+        text: stateText,
+        parse_mode: "HTML",
         reply_markup: settingsKeyboard(sub),
       });
+      if (!redrawn || !redrawn.ok) {
+        await tg(env, "editMessageReplyMarkup", {
+          chat_id: chatId,
+          message_id: q.message.message_id,
+          reply_markup: settingsKeyboard(sub),
+        });
+      }
     }
     return;
   }
@@ -361,6 +419,18 @@ export default {
         cursor = page.list_complete ? null : page.cursor;
       } while (cursor);
       return Response.json({ count: out.length, subscribers: out });
+    }
+
+    if (url.pathname === "/welcome" && request.method === "POST") {
+      if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
+        return new Response("forbidden", { status: 403 });
+      }
+      const packs = await request.json().catch(() => null);
+      if (!packs) return new Response("bad", { status: 400 });
+      for (const [key, text] of Object.entries(packs)) {
+        await env.SUBS.put("welcome:" + key, String(text || ""));
+      }
+      return Response.json({ ok: true, keys: Object.keys(packs).length });
     }
 
     if (url.pathname === "/log") {

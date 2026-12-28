@@ -104,6 +104,36 @@ def sync_worker_subscribers(bot, store, config):
     log("subscribers synced from worker: %d" % len(live))
 
 
+def newest_open(store, kind, limit):
+    """Newest stored items of a kind, open or not - the chat must never be empty."""
+    rows = [r for r in store.items.values() if r.get("kind") == kind]
+    rows.sort(key=lambda r: r.get("posted_at") or "", reverse=True)
+    return rows[:limit]
+
+
+def publish_welcome_packs(store, config):
+    """Render the first-message packs the Worker sends the moment someone joins."""
+    if not (config.worker_url and config.worker_secret):
+        return
+    jobs = newest_open(store, "jobs", 3)
+    news = newest_open(store, "news", 2)
+    payload = {}
+    for lang in ("ar", "en", "both"):
+        payload["jobs:" + lang] = "\n\n".join(render.render_job(j, lang) for j in jobs) if jobs else ""
+        payload["news:" + lang] = "\n\n".join(render.render_news(n, lang) for n in news) if news else ""
+    body = json.dumps(payload).encode("utf-8")
+    try:
+        request = urllib.request.Request(
+            config.worker_url.rstrip("/") + "/welcome", data=body, method="POST",
+            headers={"content-type": "application/json",
+                     "x-bot-secret": config.worker_secret,
+                     "User-Agent": "egypt-hospitality-bot/1.0"})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            log("welcome packs published (%d)" % response.status)
+    except Exception as exc:  # never block a run on this
+        log("welcome pack publish failed: %s" % exc)
+
+
 # ------------------------------------------------------------------ replies ---
 
 def reply(bot, config, chat_id, text, keyboard=None):
@@ -507,6 +537,7 @@ def main():
         log("crawl not due")
 
     store.set_state("http_etags", json.dumps(http.etag_cache()))
+    publish_welcome_packs(store, config)
     broadcast(bot, store, config)
     log("subscribers=%d" % store.subscriber_count())
     return 0
