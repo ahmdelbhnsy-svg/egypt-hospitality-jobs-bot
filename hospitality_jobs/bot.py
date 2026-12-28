@@ -34,6 +34,9 @@ DM_GAP_MINUTES = 30
 CHANNEL_DAILY_CAP = 9
 CHANNEL_BACKLOG_PER_DAY = 5
 CHANNEL_BACKLOG_GAP_MINUTES = 90
+# New items jump the queue but still keep their distance: without this, three
+# separate runs posted three new roles within three minutes.
+CHANNEL_NEW_GAP_MINUTES = 45
 MAX_ITEM_AGE_DAYS = 7
 LANGS = ("ar", "en", "both")
 
@@ -360,7 +363,7 @@ def post_channel(bot, store, config, kind, limit, renderer):
     cutoff = store.get_state("channel_since") or ""
     fresh = [i for i in pending if cutoff and (i.get("first_seen") or "") >= cutoff]
     backlog = [i for i in pending if not (cutoff and (i.get("first_seen") or "") >= cutoff)]
-    if fresh:
+    if fresh and gap >= CHANNEL_NEW_GAP_MINUTES:
         chosen, is_backlog = fresh[:1], False
     elif backlog and backlog_room > 0 and gap >= CHANNEL_BACKLOG_GAP_MINUTES:
         chosen, is_backlog = backlog[:1], True
