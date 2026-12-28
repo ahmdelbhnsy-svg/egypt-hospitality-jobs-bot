@@ -32,16 +32,18 @@ def build(args):
     hotel_size = tier(args.hotel, ((26, 68), (34, 60)), 52)
     fields = {
         "CITY_EN": args.city,
+        "EYEBROW_EN": args.eyebrow or ("Now hiring · %s" % args.city),
         "AR_EYEBROW": args.ar_eyebrow or "وظيفة جديدة في الضيافة",
         "AR_LINE": args.ar_line or ("مطلوب للعمل في " + args.city_ar),
         "ROLE_EN": args.role,
         "ROLE_SIZE": role_size,
         "HOTEL": args.hotel,
         "HOTEL_SIZE": hotel_size,
-        "CITY_LINE": "%s · %s" % (args.city, args.country),
+        "CITY_LINE": args.city_line or ("%s · %s" % (args.city, args.country)),
         "META_TYPE": args.employment_type,
         "POSTED": args.posted,
         "META_CTA": args.cta,
+        "BAND": args.band,
     }
     for key, value in fields.items():
         html = html.replace("{{%s}}" % key, str(value))
@@ -60,6 +62,9 @@ def main():
     p.add_argument("--posted", required=True)
     p.add_argument("--employment-type", default="Full-time")
     p.add_argument("--cta", default="Apply on the hotel careers page")
+    p.add_argument("--band", default="#8C1D18")
+    p.add_argument("--eyebrow")
+    p.add_argument("--city-line")
     p.add_argument("--ar-eyebrow")
     p.add_argument("--ar-line")
     p.add_argument("--out", required=True)
