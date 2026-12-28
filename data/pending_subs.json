@@ -59,13 +59,13 @@
   "updated_at": "2026-12-28T11:50:06.358Z"
  },
  {
-  "jobs_on": true,
+  "jobs_on": false,
   "news_on": true,
   "subscribed_at": "2026-12-28T12:00:01.433Z",
   "active": true,
   "first_name": "Don't eat my mind",
   "chat_id": "6588348948",
-  "updated_at": "2026-12-28T12:00:17.833Z",
+  "updated_at": "2026-12-28T12:00:50.841Z",
   "parked": true,
   "lang": "both"
  }
