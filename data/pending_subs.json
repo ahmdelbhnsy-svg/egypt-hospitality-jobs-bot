@@ -7,16 +7,6 @@
   "updated_at": "2026-12-28T10:45:54.396Z"
  },
  {
-  "chat_id": "8772185533",
-  "jobs_on": false,
-  "news_on": false,
-  "lang": null,
-  "active": true,
-  "tips_on": false,
-  "market_on": false,
-  "updated_at": "2026-12-28T10:51:55.503Z"
- },
- {
   "jobs_on": true,
   "news_on": true,
   "subscribed_at": "2026-12-28T10:56:20.112Z",
@@ -25,5 +15,15 @@
   "first_name": "Ahmed",
   "chat_id": "464712728",
   "updated_at": "2026-12-28T10:56:20.112Z"
+ },
+ {
+  "jobs_on": true,
+  "news_on": true,
+  "subscribed_at": "2026-12-28T10:56:53.905Z",
+  "active": true,
+  "username": "egypthospitality",
+  "first_name": "Egypt",
+  "chat_id": "8772185533",
+  "updated_at": "2026-12-28T10:56:53.905Z"
  }
 ]
