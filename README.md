@@ -218,6 +218,13 @@ The posting path is wired (`post_channel` in `bot.py`), behind the state switch
 lives). It was turned on for the owner on 28 December after he signed the design
 off and the first card post went live (message 362).
 
+Cards cover three content types - jobs, news and tips (`CARD_KINDS` in
+`bot.py`) - in the channel and in subscriber DMs. DMs reuse the channel's upload
+by Telegram file id (`card_files` in state), so a card costs one upload however
+many subscribers there are. Anything that is a question, a button or a pointer
+(the setup and settings screens, the welcome pack's closing line, admin replies)
+stays text.
+
 `make_card.py` takes the type colours and labels as arguments, so every message
 type can share the layout and differ only in its band: `--band` (hex),
 `--eyebrow` and `--city-line`. The palette in use: jobs `#8C1D18` (carnelian),
