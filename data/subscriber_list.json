@@ -1,7 +1,20 @@
 {
- "updated_at": "2026-12-28T11:56:48+00:00",
- "count": 24,
+ "updated_at": "2026-12-28T12:00:35+00:00",
+ "count": 25,
  "subscribers": [
+  {
+   "chat_id": "6588348948",
+   "name": "Don't eat my mind",
+   "username": "",
+   "lang": "both",
+   "jobs": true,
+   "news": true,
+   "tips": true,
+   "market": true,
+   "joined": "2026-12-28T12:00:01.433Z",
+   "status": "active",
+   "source": "parked"
+  },
   {
    "chat_id": "464712728",
    "name": "Ahmed",
