@@ -453,8 +453,14 @@ def post_channel(bot, store, config, kind, limit, renderer):
     posted = []
     for item in chosen:
         try:
-            bot.send(config.channel, renderer(item, "both", contact=contact), reply_markup=markup)
+            sent = bot.send(config.channel, renderer(item, "both", contact=contact), reply_markup=markup)
             posted.append(item["uid"])
+            mid = (sent or {}).get("message_id")
+            if mid:
+                # Keep the id so a post can be linked and measured later.
+                store.set_state("last_channel_msg", str(mid))
+                store.set_state("last_channel_uid", item["uid"])
+                log("channel message id %s (uid %s)" % (mid, item["uid"]))
         except TelegramError as exc:
             log("channel %s post failed: %s" % (kind, exc))
             break
@@ -510,7 +516,11 @@ def broadcast_feed(bot, store, config, kind, limit, renderer):
         for chat_id in chat_ids:
             try:
                 for text in texts:
-                    bot.send(chat_id, text, reply_markup=markup)
+                    sent_dm = bot.send(chat_id, text, reply_markup=markup)
+                    if (sent_dm or {}).get("message_id"):
+                        store.set_state("last_dm_chat", str(chat_id))
+                        store.set_state("last_dm_msg", str(sent_dm["message_id"]))
+                        store.set_state("last_dm_kind", kind)
                     time.sleep(0.1)
                 delivered += 1
             except TelegramError as exc:
