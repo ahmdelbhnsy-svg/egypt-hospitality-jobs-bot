@@ -139,6 +139,71 @@ async function countSubs(env) {
   return n;
 }
 
+
+const ADMIN_CHAT_ID = "464712728";
+
+function when(iso) {
+  if (!iso) return "unknown";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "unknown";
+  return d.toISOString().slice(0, 10);
+}
+
+async function subsReport(env) {
+  const all = [];
+  let cursor;
+  do {
+    const page = await env.SUBS.list({ cursor, limit: 1000 });
+    for (const k of page.keys) {
+      if (!k.name.startsWith("sub:")) continue;
+      const raw = await env.SUBS.get(k.name);
+      if (!raw) continue;
+      try { all.push(JSON.parse(raw)); } catch (e) {}
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+
+  const active = all.filter((s) => s.active !== false);
+  const stopped = all.length - active.length;
+  active.sort((a, b) => String(b.subscribed_at || "").localeCompare(String(a.subscribed_at || "")));
+
+  const lines = [
+    "\u{1F465} <b>المشتركين / Subscribers</b>",
+    "",
+    "نشطين / active: <b>" + active.length + "</b>",
+    "بدأوا من الأول / ever started: <b>" + all.length + "</b>",
+    "وقفوا / stopped: <b>" + stopped + "</b>",
+    "",
+  ];
+  if (!active.length) {
+    lines.push("مفيش مشتركين لسه. / No subscribers yet.");
+  } else {
+    // Telegram rejects anything over 4096 characters, so the list is cut by
+    // budget, not only by count.
+    let used = lines.join("\n").length;
+    let shown = 0;
+    for (const s of active.slice(0, 50)) {
+      const line =
+        (shown + 1) + ". " + (s.first_name || "unknown") +
+        (s.username ? " — @" + s.username : " — no username") +
+        " — " + (s.chat_id || "unknown") +
+        " — " + (s.lang || "both") +
+        " — jobs " + (s.jobs_on === false ? "off" : "on") +
+        " — news " + (s.news_on === false ? "off" : "on") +
+        " — " + when(s.subscribed_at);
+      if (used + line.length + 1 > 3600) break;
+      lines.push(line);
+      used += line.length + 1;
+      shown += 1;
+    }
+    if (active.length > shown) {
+      lines.push("");
+      lines.push("و " + (active.length - shown) + " كمان / and " + (active.length - shown) + " more");
+    }
+  }
+  return lines.join("\n");
+}
+
 async function handleUpdate(env, update) {
   if (update.callback_query) {
     const q = update.callback_query;
@@ -213,6 +278,7 @@ async function handleUpdate(env, update) {
 
   if (cmd === "/start") {
     sub = sub || { jobs_on: true, news_on: true };
+    if (!sub.subscribed_at) sub.subscribed_at = new Date().toISOString();
     sub.active = true;
     sub.username = msg.chat.username || sub.username;
     sub.first_name = msg.chat.first_name || sub.first_name;
@@ -223,6 +289,14 @@ async function handleUpdate(env, update) {
       const n = await countSubs(env);
       await tg(env, "sendMessage", { chat_id: chatId, text: pickN(TEXT.welcome, lang, n), parse_mode: "HTML", reply_markup: settingsKeyboard(sub) });
     }
+    return;
+  }
+  if (cmd === "/subs") {
+    // Admin only, and silence for everyone else: no reply, no refusal, no hint
+    // that the command exists.
+    if (String(chatId) !== ADMIN_CHAT_ID) return;
+    const report = await subsReport(env);
+    await tg(env, "sendMessage", { chat_id: chatId, text: report, parse_mode: "HTML" });
     return;
   }
   if (cmd === "/stop") {
