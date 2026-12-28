@@ -427,9 +427,10 @@ async function parkSub(env, sub) {
 // the repo, not in a timer inside this request: a person closes Telegram right
 // after they join, and a delay held open by their own request would die with it.
 const WELCOME_PATH = "data/welcome_queue.json";
-const WELCOME_FIRST_MIN = 1;
-// The whole pack lands inside the first half hour: welcome, +1, then +9 each,
-// so the last of the four arrives at minute 28.
+// Welcome to the first post: forty-five seconds. The rest step nine minutes,
+// so the whole pack is done at 27:45 - inside the first half hour.
+const WELCOME_FIRST_SEC = 45;
+// Nine minutes between posts: 45s, then 9, 9, 9 minutes.
 const WELCOME_STEP_MIN = 9;
 const DM_MIN_GAP_MIN = 30;
 
@@ -513,7 +514,7 @@ async function queueWelcome(env, chatId, sub) {
   if (sub.news_on !== false) kinds.push("news");
   const now = Date.now();
   const due = [];
-  let at = now + WELCOME_FIRST_MIN * 60000;
+  let at = now + WELCOME_FIRST_SEC * 1000;
   for (let i = 0; i < kinds.length; i += 1) {
     due.push(new Date(at).toISOString());
     at += WELCOME_STEP_MIN * 60000;
