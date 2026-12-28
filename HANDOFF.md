@@ -10,6 +10,12 @@ and the channel/group @EgyptHospitality1 (-1001950257452).
   and the command/button surface. Deploy with the API, never the dashboard editor:
   `PUT /accounts/<acc>/workers/scripts/egypt-hospitality-bot` with
   `metadata=@meta.json;type=application/json` and `worker.js=@worker/worker.js;type=application/javascript+module`.
+
+  **The upload replaces the bindings.** Carry the KV binding in the metadata or
+  every request that touches storage throws 1101 (the whole bot goes silent):
+  `{"main_module":"worker.js","compatibility_date":"2026-12-01","bindings":[{"type":"kv_namespace","name":"SUBS","namespace_id":"<KV id>"}]}`.
+  Secrets (BOT_TOKEN, GH_TOKEN, NEON_URL, SHARED_SECRET, WEBHOOK_SECRET) survive an
+  upload; the KV namespace binding does not.
 - **Cron** `*/5 * * * *` dispatches the GitHub Actions crawl and re-pins the welcome
   message; `* * * * *` only flushes the welcome queue. The crawler itself has a
   10-minute crawl gate (`CRAWL_INTERVAL_MINUTES`).
