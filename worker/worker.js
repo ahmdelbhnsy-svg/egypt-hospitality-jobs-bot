@@ -206,21 +206,8 @@ async function putSub(env, chatId, sub) {
 }
 
 async function countSubs(env) {
-  let n = 0;
-  let cursor;
-  do {
-    const page = await env.SUBS.list({ cursor, limit: 1000 });
-    for (const k of page.keys) {
-      if (!k.name.startsWith("sub:")) continue;          // skip log entries
-      const raw = await env.SUBS.get(k.name);
-      if (!raw) continue;
-      try {
-        if (JSON.parse(raw).active !== false) n += 1;    // people who pressed /stop do not count
-      } catch (e) {}
-    }
-    cursor = page.list_complete ? null : page.cursor;
-  } while (cursor);
-  return n;
+  const rows = await listSubs(env);
+  return rows.filter((r) => r && r.active !== false).length;
 }
 
 
@@ -826,7 +813,7 @@ async function handleUpdate(env, update, ctx) {
         return;
       }
       const langR = (sub && sub.lang) || "both";
-      await env.SUBS.delete(key(chatId));
+      await deleteSub(env, chatId);
       await clearMenu(env, chatId);
       await sendCard(env, chatId, "banner-info", pick(TEXT.reset, langR), null);
     } else if (data === "tall") {
