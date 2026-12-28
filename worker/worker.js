@@ -295,11 +295,11 @@ async function handleUpdate(env, update) {
     const data = q.data || "";
     if (data.startsWith("l:")) {
       const wanted = data.slice(2);
-      const changed = sub.lang !== wanted;
       sub.lang = wanted;
       await putSub(env, chatId, sub);
-      // Picking the language already chosen changes nothing on screen.
-      if (!changed) return;
+      // Always show step two, even when the language is the one already chosen:
+      // someone pressing the button again expects the flow to continue, not to
+      // sit there doing nothing.
       // Step two is asked in the chosen language only. In both mode it shows the
       // Arabic line then the English one, the way the rest of the bot speaks.
       const stepTwo = pick(TEXT.step2, sub.lang);
@@ -313,6 +313,9 @@ async function handleUpdate(env, update) {
           reply_markup: markup,
         });
         if (edited && edited.ok) return;
+        // Telegram refuses an edit that would change nothing; that is fine, the
+        // message already shows step two.
+        if (edited && /not modified/i.test(String(edited.description || ""))) return;
       }
       await tg(env, "sendMessage", { chat_id: chatId, text: stepTwo, parse_mode: "HTML", reply_markup: markup });
     } else if (data.startsWith("f:")) {
