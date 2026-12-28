@@ -174,8 +174,24 @@ function settingsKeyboard(sub) {
 const TEXT = {
   choose: "\u{1F30D} <b>اختار اللغة / Choose your language</b>\n\nهبعتلك الرسائل بأي لغة تحب. تقدر تغيّرها في أي وقت من /settings.",
   welcome: {
-    ar: (n) => "\u{1F3E8} <b>أهلاً بيك في Egypt Hospitality</b>\n\nهبعتلك وظائف الضيافة الجديدة في مصر، وأخبار القطاع، أول ما تنزل.\n\n• /settings تغيّر اللغة أو توقف أي نوع في أي وقت\n• /links كل قنواتنا عشان تتابعنا بره تليجرام\n• /stop توقف الرسائل، و/start ترجع تشترك",
-    en: (n) => "\u{1F3E8} <b>Welcome to Egypt Hospitality</b>\n\nI will send you new hospitality jobs in Egypt and industry news as soon as they are published.\n\n• /settings to change the language or pause either feed at any time\n• /links all our channels outside Telegram\n• /stop to pause, /start to join again",
+    ar: (n) => "\u{1F3E8} <b>أهلاً بيك في Egypt Hospitality</b>\n\n" +
+      "وظايف الضيافة الجديدة في مصر · فنادق ومطاعم ومنتجعات · وأخبار القطاع.\n" +
+      "المصدر: مواقع التوظيف الرسمية للفنادق نفسها.\n" +
+      "مجانًا، ومن غير أي رسوم.\n\n" +
+      "كل وظيفة بتوصلك كاملة: المسمى، المدينة، تاريخ النشر، ولينك التقديم.\n" +
+      "والخبر في سطرين.\n\n" +
+      "اللي يوصلك تحدده أنت من /settings:\n" +
+      "وظايف · أخبار · نصائح للمرشحين · أخبار السوق\n\n" +
+      "ولو تعرف حد في الضيافة بيدوّر على شغل، ابعتله البوت.",
+    en: (n) => "\u{1F3E8} <b>Welcome to Egypt Hospitality</b>\n\n" +
+      "New hospitality jobs in Egypt · hotels, restaurants and resorts · and the industry news.\n" +
+      "Source: the hotels' own careers pages.\n" +
+      "Free, with no fees of any kind.\n\n" +
+      "Each role arrives whole: the title, the city, the date it was posted, and the link to apply.\n" +
+      "News comes in two lines.\n\n" +
+      "What reaches you is yours to set in /settings:\n" +
+      "jobs · news · candidate tips · market news\n\n" +
+      "And if you know someone in hospitality who is looking for work, send them this bot.",
   },
   settings: {
     ar: "⚙️ <b>إعداداتك</b>\nاختار اللغة، وشغّل أو اقفل اللي يوصلك.",
@@ -298,9 +314,13 @@ async function countSubs(env) {
 }
 
 
-// The owner's own chat, the one he writes from. 464712728 is his other account
-// (@Ahmd_Albhnsy) and stays a normal subscriber until he says otherwise.
-const ADMIN_CHAT_ID = "903354900";
+// The owner's chat: 464712728 is Ahmed Elbahnasy, @Ahmd_Albhnsy - checked with
+// getChat, not assumed. 903354900 is a different Telegram account (Dina Soliman),
+// a subscriber, so it gets the subscriber menu and never an admin view.
+const ADMIN_IDS = ["464712728"];
+const ADMIN_CHAT_ID = ADMIN_IDS[0];
+
+const isAdmin = (chatId) => ADMIN_IDS.includes(String(chatId));
 const WORKER_ORIGIN = "https://egypt-hospitality-bot.ahmd-elbhnsy.workers.dev";
 const PARKED_PATH = "data/pending_subs.json";
 
@@ -835,6 +855,24 @@ async function welcomePack(env, sub) {
   return out;
 }
 
+// Under the welcome: the two things they just chose, on one line each language.
+function choiceLine(sub, lang) {
+  const on = ["jobs", "news", "tips", "market"].filter((k) => sub[k + "_on"] !== false);
+  const name = { ar: "العربية", en: "English", both: "العربية والإنجليزية" }[sub.lang || "both"];
+  const ar = "لغتك: " + name + " · بيوصلك: " +
+    (on.length ? on.map((k) => KIND_LABELS[k].ar).join("، ") : "مفيش حاجة مفعّلة");
+  const en = "Language: " + name + " · You get: " +
+    (on.length ? on.map((k) => KIND_LABELS[k].en.toLowerCase()).join(", ") : "nothing switched on");
+  if (lang === "en") return en;
+  if (lang === "ar") return ar;
+  return ar + "\n" + en;
+}
+
+function welcomeText(sub) {
+  const lang = sub.lang || "both";
+  return pickN(TEXT.welcome, lang, 0) + "\n\n<i>" + choiceLine(sub, lang) + "</i>";
+}
+
 function feedState(sub, lang) {
   const on = (kind) => sub[kind + "_on"] !== false;
   const ar = ["jobs", "news", "tips", "market"]
@@ -966,7 +1004,7 @@ async function deliverFeedback(env, msg, st, lang) {
     "\u2014\u2014\u2014",
     fbEscape(text),
   ].join("\n");
-  await sendCard(env, ADMIN_CHAT_ID, "banner-feedback", body, null);
+  for (const owner of ADMIN_IDS) await sendCard(env, owner, "banner-feedback", body, null);
   await sendCard(env, chatId, "banner-thanks", FB.thanks.ar + "\n\n" + FB.thanks.en, { remove_keyboard: true });
   await env.SUBS.delete(fbKey(chatId));
 }
@@ -986,7 +1024,7 @@ async function handleUpdate(env, update, ctx) {
     const answered = tg(env, "answerCallbackQuery", { callback_query_id: q.id });
     if (REQ_CTX) REQ_CTX.waitUntil(answered); else await answered;
     let sub = await getSub(env, chatId);
-    if (!sub && String(chatId) !== ADMIN_CHAT_ID) {
+    if (!sub && !isAdmin(chatId)) {
       // Buttons live in old messages forever. After a /reset, a tap on one must
       // not quietly put the person back in the store.
       // A record that could not be written is a different story: someone who
@@ -1011,7 +1049,7 @@ async function handleUpdate(env, update, ctx) {
       return;
     }
     if (data.startsWith("c:")) {
-      if (String(chatId) !== ADMIN_CHAT_ID) return;
+      if (!isAdmin(chatId)) return;
       const was = (await env.SUBS.get("admin:contact_block")) !== "off";
       await env.SUBS.put("admin:contact_block", was ? "off" : "on");
       const nowOn = !was;
@@ -1031,7 +1069,7 @@ async function handleUpdate(env, update, ctx) {
       return;
     }
     if (data.startsWith("pd:")) {
-      if (String(chatId) !== ADMIN_CHAT_ID) return;
+      if (!isAdmin(chatId)) return;
       const parts = data.split(":");
       const draft = await env.SUBS.get("draft:" + parts[2]);
       if (!draft) {
@@ -1059,7 +1097,7 @@ async function handleUpdate(env, update, ctx) {
       const wanted = data.slice(2);
       sub.lang = wanted;
       await putSub(env, chatId, sub);
-      applyMenuSoon(env, chatId, sub.lang, String(chatId) === ADMIN_CHAT_ID);
+      applyMenuSoon(env, chatId, sub.lang, isAdmin(chatId));
       // Always show step two, even when the language is the one already chosen:
       // someone pressing the button again expects the flow to continue, not to
       // sit there doing nothing.
@@ -1086,15 +1124,8 @@ async function handleUpdate(env, update, ctx) {
       sub.jobs_on = choice === "jobs" || choice === "both";
       sub.news_on = choice === "news" || choice === "both";
       await putSub(env, chatId, sub);
-      applyMenuSoon(env, chatId, sub.lang, String(chatId) === ADMIN_CHAT_ID);
-      const n = await countSubs(env);
-      const lang2 = sub.lang || "both";
-      const jobsOn = sub.jobs_on !== false, newsOn = sub.news_on !== false;
-      const text = lang2 === "en"
-        ? TEXT.allset.en(n, jobsOn, newsOn)
-        : lang2 === "ar"
-          ? TEXT.allset.ar(n, jobsOn, newsOn)
-          : TEXT.allset.ar(n, jobsOn, newsOn) + "\n\n" + TEXT.allset.en(n, jobsOn, newsOn).split("\n\nSubscribers")[0];
+      applyMenuSoon(env, chatId, sub.lang, isAdmin(chatId));
+      const text = welcomeText(sub);
       const markup2 = settingsKeyboard(sub);
       const edited2 = q.message && q.message.message_id
         ? await tg(env, "editMessageText", { chat_id: chatId, message_id: q.message.message_id, text, parse_mode: "HTML", reply_markup: markup2 })
@@ -1156,15 +1187,8 @@ async function handleUpdate(env, update, ctx) {
       }
     } else if (data === "fdone") {
       // Done on step two: keep the four toggles as they are and send the pack.
-      applyMenuSoon(env, chatId, sub.lang, String(chatId) === ADMIN_CHAT_ID);
-      const n2 = await countSubs(env);
-      const lang3 = sub.lang || "both";
-      const j3 = sub.jobs_on !== false, nw3 = sub.news_on !== false;
-      const text2 = lang3 === "en"
-        ? TEXT.allset.en(n2, j3, nw3)
-        : lang3 === "ar"
-          ? TEXT.allset.ar(n2, j3, nw3)
-          : TEXT.allset.ar(n2, j3, nw3) + "\n\n" + TEXT.allset.en(n2, j3, nw3).split("\n\nSubscribers")[0];
+      applyMenuSoon(env, chatId, sub.lang, isAdmin(chatId));
+      const text2 = welcomeText(sub);
       const edited3 = q.message && q.message.message_id
         ? await tg(env, "editMessageText", { chat_id: chatId, message_id: q.message.message_id, text: text2, parse_mode: "HTML", reply_markup: settingsKeyboard(sub) })
         : null;
@@ -1230,12 +1254,11 @@ async function handleUpdate(env, update, ctx) {
     sub.username = msg.chat.username || sub.username;
     sub.first_name = msg.chat.first_name || sub.first_name;
     await putSub(env, chatId, sub);
-    if (sub.lang) applyMenuSoon(env, chatId, sub.lang, String(chatId) === ADMIN_CHAT_ID);
+    if (sub.lang) applyMenuSoon(env, chatId, sub.lang, isAdmin(chatId));
     if (!sub.lang) {
       await sendCard(env, chatId, "banner-choose", TEXT.choose, langKeyboard());
     } else {
-      const n = await countSubs(env);
-      await sendCard(env, chatId, "banner-welcome", pickN(TEXT.welcome, lang, n), settingsKeyboard(sub));
+      await sendCard(env, chatId, "banner-welcome", welcomeText(sub), settingsKeyboard(sub));
     }
     return;
   }
@@ -1244,9 +1267,9 @@ async function handleUpdate(env, update, ctx) {
     return;
   }
   const ADMIN_ONLY = ["/subs", "/stats", "/queue", "/sources", "/find", "/pause", "/resume", "/post", "/fb"];
-  if (ADMIN_ONLY.includes(cmd) && String(chatId) !== ADMIN_CHAT_ID) return; // silence, always
+  if (ADMIN_ONLY.includes(cmd) && !isAdmin(chatId)) return; // silence, always
   if (cmd === "/fb") {
-    if (String(chatId) !== ADMIN_CHAT_ID) return;
+    if (!isAdmin(chatId)) return;
     const dayKey = "fb:day:" + cairoToday();
     let day = [];
     try { day = JSON.parse((await env.SUBS.get(dayKey)) || "[]"); } catch (e) { day = []; }
@@ -1318,7 +1341,7 @@ async function handleUpdate(env, update, ctx) {
   if (cmd === "/subs") {
     // Admin only, and silence for everyone else: no reply, no refusal, no hint
     // that the command exists.
-    if (String(chatId) !== ADMIN_CHAT_ID) return;
+    if (!isAdmin(chatId)) return;
     const report = await subsReport(env);
     await sendCard(env, chatId, "banner-info", report, null);
     return;
@@ -1346,7 +1369,7 @@ async function handleUpdate(env, update, ctx) {
   if (cmd === "/settings") {
     sub = sub || (await putSub(env, chatId, { jobs_on: true, news_on: true, active: true }));
     const markup = settingsKeyboard(sub);
-    if (String(chatId) === ADMIN_CHAT_ID) {
+    if (isAdmin(chatId)) {
       const on = (await env.SUBS.get("admin:contact_block")) !== "off";
       markup.inline_keyboard.push([
         { text: on ? "📩 Contact block: ON" : "📩 Contact block: OFF", callback_data: "c:t" },
@@ -1464,7 +1487,7 @@ export default {
       const base = await tg(env, "setMyCommands", { commands: commandsFor("both", false) });
       let applied = 0;
       for (const [chatId, lang] of chats) {
-        const res = await applyMenu(env, chatId, lang, chatId === ADMIN_CHAT_ID);
+        const res = await applyMenu(env, chatId, lang, isAdmin(chatId));
         if (res && res.ok) applied += 1;
       }
       return Response.json({
