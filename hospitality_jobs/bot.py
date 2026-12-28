@@ -241,6 +241,8 @@ def crawl_due(store, config):
 
 
 def crawl_jobs(store):
+    # Some sources need the run's state (rate limits, back-off days).
+    sources.STORE = store
     known = store.known_uids("jobs")
     known_fp = store.known_fingerprints("jobs")
     first_run = not known

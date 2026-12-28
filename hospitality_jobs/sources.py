@@ -256,3 +256,10 @@ SOURCES = [
 from .telegram_jobs import telegram as telegram_channels  # noqa: E402
 
 SOURCES.append(("telegram", telegram_channels))
+
+
+# LinkedIn's public guest job search, kept timid and switched off for the day
+# at the first sign of a rate limit.
+from .linkedin_jobs import linkedin as linkedin_guest  # noqa: E402
+
+SOURCES.append(("linkedin", linkedin_guest))
