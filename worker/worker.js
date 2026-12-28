@@ -45,6 +45,28 @@ const linksKeyboard = () => {
   return { inline_keyboard: rows };
 };
 
+const topicKeyboard = (lang) => {
+  if (lang === "en") {
+    return { inline_keyboard: [[
+      { text: "Jobs", callback_data: "f:jobs" },
+      { text: "News", callback_data: "f:news" },
+      { text: "Both", callback_data: "f:both" },
+    ]] };
+  }
+  if (lang === "ar") {
+    return { inline_keyboard: [[
+      { text: "وظائف", callback_data: "f:jobs" },
+      { text: "أخبار", callback_data: "f:news" },
+      { text: "الاتنين", callback_data: "f:both" },
+    ]] };
+  }
+  return { inline_keyboard: [[
+    { text: "وظائف / Jobs", callback_data: "f:jobs" },
+    { text: "أخبار / News", callback_data: "f:news" },
+    { text: "الاتنين / Both", callback_data: "f:both" },
+  ]] };
+};
+
 const langKeyboard = () => ({
   inline_keyboard: [[
     { text: "العربية", callback_data: "l:ar" },
@@ -52,6 +74,13 @@ const langKeyboard = () => ({
     { text: "الاتنين / Both", callback_data: "l:both" },
   ]],
 });
+
+function feedLabel(lang, kind, on) {
+  const mark = on ? " \u2705" : " \u274C";
+  if (lang === "en") return (kind === "jobs" ? "Jobs" : "News") + mark;
+  if (lang === "ar") return (kind === "jobs" ? "وظائف" : "أخبار") + mark;
+  return (kind === "jobs" ? "وظائف / Jobs" : "أخبار / News") + mark;
+}
 
 function settingsKeyboard(sub) {
   const lang = sub.lang || "both";
@@ -62,8 +91,8 @@ function settingsKeyboard(sub) {
     inline_keyboard: [
       [label("ar", "العربية"), label("en", "English"), label("both", "الاتنين / Both")],
       [
-        { text: jobs ? "وظائف ✅" : "وظائف ❌", callback_data: "t:jobs" },
-        { text: news ? "أخبار ✅" : "أخبار ❌", callback_data: "t:news" },
+        { text: feedLabel(lang, "jobs", jobs), callback_data: "t:jobs" },
+        { text: feedLabel(lang, "news", news), callback_data: "t:news" },
       ],
     ],
   };
@@ -86,6 +115,22 @@ const TEXT = {
   stopped: {
     ar: "تم إيقاف الرسائل ✅\nلو عايز ترجع تاني في أي وقت ابعت /start",
     en: "Messages stopped ✅\nSend /start whenever you want them back.",
+  },
+  step2: {
+    ar: "\u{1F4EC} <b>تحب يوصلك إيه؟</b>\nاختار وظائف بس، أخبار بس، أو الاتنين.",
+    en: "\u{1F4EC} <b>What would you like to receive?</b>\nPick jobs only, news only, or both.",
+  },
+  allset: {
+    ar: (n, jobs, news) => "\u2705 <b>تمام، كل حاجة جاهزة</b>\n\n" +
+      (jobs && news ? "هبعتلك وظائف الضيافة الجديدة في مصر وأخبار القطاع أول ما تنزل."
+        : jobs ? "هبعتلك وظائف الضيافة الجديدة في مصر أول ما تنزل."
+          : "هبعتلك أخبار الضيافة والسياحة في مصر أول ما تنزل.") +
+      "\n\n• /settings تغيّر أي وقت\n• /links كل قنواتنا\n\nمشتركين معانا دلوقتي: <b>" + n + "</b>",
+    en: (n, jobs, news) => "\u2705 <b>All set</b>\n\n" +
+      (jobs && news ? "I will send you new hospitality jobs in Egypt and industry news as soon as they are published."
+        : jobs ? "I will send you new hospitality jobs in Egypt as soon as they are published."
+          : "I will send you hospitality and tourism news from Egypt as soon as it is published.") +
+      "\n\n• /settings to change this at any time\n• /links all our channels\n\nSubscribers so far: <b>" + n + "</b>",
   },
   help: {
     ar: "<b>البوت بيعمل إيه؟</b>\nبيراقب صفحات التوظيف الرسمية للفنادق ومجموعات الضيافة في مصر، ومواقع الأخبار المصرية، وأول ما ينزل جديد بيبعتهولك هنا.\n\n/start الاشتراك\n/settings اللغة والاختيارات\n/links قنواتنا\n/stop إيقاف الرسائل",
@@ -255,39 +300,47 @@ async function handleUpdate(env, update) {
       await putSub(env, chatId, sub);
       // Picking the language already chosen changes nothing on screen.
       if (!changed) return;
-      const n = await countSubs(env);
-      const text = pickN(TEXT.welcome, sub.lang, n);
-      const markup = settingsKeyboard(sub);
-      // Redraw the message he is looking at instead of stacking a new welcome
-      // under it. Only fall back to a fresh message if that edit cannot land.
+      // Step two is asked in the chosen language only. In both mode it shows the
+      // Arabic line then the English one, the way the rest of the bot speaks.
+      const stepTwo = pick(TEXT.step2, sub.lang);
+      const markup = topicKeyboard(sub.lang);
       if (q.message && q.message.message_id) {
         const edited = await tg(env, "editMessageText", {
           chat_id: chatId,
           message_id: q.message.message_id,
-          text,
+          text: stepTwo,
           parse_mode: "HTML",
           reply_markup: markup,
         });
-        if (edited && edited.ok) {
-          if (!sub.welcomed) {
-            sub.welcomed = true;
-            await putSub(env, chatId, sub);
-            await tg(env, "sendMessage", { chat_id: chatId, text: await welcomePack(env, sub), parse_mode: "HTML" });
-          }
-          return;
-        }
+        if (edited && edited.ok) return;
       }
-      await tg(env, "sendMessage", {
-        chat_id: chatId,
-        text,
-        parse_mode: "HTML",
-        reply_markup: markup,
-      });
+      await tg(env, "sendMessage", { chat_id: chatId, text: stepTwo, parse_mode: "HTML", reply_markup: markup });
+    } else if (data.startsWith("f:")) {
+      const choice = data.slice(2);
+      sub.jobs_on = choice === "jobs" || choice === "both";
+      sub.news_on = choice === "news" || choice === "both";
+      await putSub(env, chatId, sub);
+      const n = await countSubs(env);
+      const lang2 = sub.lang || "both";
+      const jobsOn = sub.jobs_on !== false, newsOn = sub.news_on !== false;
+      const text = lang2 === "en"
+        ? TEXT.allset.en(n, jobsOn, newsOn)
+        : lang2 === "ar"
+          ? TEXT.allset.ar(n, jobsOn, newsOn)
+          : TEXT.allset.ar(n, jobsOn, newsOn) + "\n\n" + TEXT.allset.en(n, jobsOn, newsOn).split("\n\nSubscribers")[0];
+      const markup2 = settingsKeyboard(sub);
+      const edited2 = q.message && q.message.message_id
+        ? await tg(env, "editMessageText", { chat_id: chatId, message_id: q.message.message_id, text, parse_mode: "HTML", reply_markup: markup2 })
+        : null;
+      if (!edited2 || !edited2.ok) {
+        await tg(env, "sendMessage", { chat_id: chatId, text, parse_mode: "HTML", reply_markup: markup2 });
+      }
       if (!sub.welcomed) {
         sub.welcomed = true;
         await putSub(env, chatId, sub);
         await tg(env, "sendMessage", { chat_id: chatId, text: await welcomePack(env, sub), parse_mode: "HTML" });
       }
+      return;
     } else if (data.startsWith("t:")) {
       const feed = data.slice(2);
       if (feed === "jobs") sub.jobs_on = sub.jobs_on === false;
