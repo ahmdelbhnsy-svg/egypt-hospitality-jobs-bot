@@ -22,11 +22,9 @@
  {
   "chat_id": "8772185533",
   "jobs_on": false,
-  "news_on": false,
+  "news_on": true,
   "lang": null,
   "active": true,
-  "tips_on": false,
-  "market_on": false,
-  "updated_at": "2026-12-28T10:51:43.072Z"
+  "updated_at": "2026-12-28T10:51:44.237Z"
  }
 ]
