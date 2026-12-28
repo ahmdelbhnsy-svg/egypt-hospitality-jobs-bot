@@ -107,7 +107,10 @@ def parse_feed(source, url, lang, needs_egypt):
         published = _published(block)
         if published and published.tzinfo is None:
             published = published.replace(tzinfo=timezone.utc)
-        summary = re.sub(r"\s+", " ", summary)[:200].strip()
+        summary = re.sub(r"\s+", " ", summary).strip()
+        if len(summary) > 200:
+            # Cut on a word, never mid-word: a broken word reads as a broken bot.
+            summary = summary[:200].rsplit(" ", 1)[0].rstrip(" ,.;:-") + "\u2026"
         if summary.lower().startswith(title.lower()[:40]):
             summary = summary[len(title):].strip(" -–|")
         items.append({
@@ -116,7 +119,7 @@ def parse_feed(source, url, lang, needs_egypt):
             "title": title,
             "title_ar": title if lang == "ar" else "",
             "title_en": title if lang == "en" else "",
-            "summary": summary[:200],
+            "summary": summary,
             "url": link,
             "posted_at": published.isoformat() if published else None,
             "source_label": SOURCE_LABELS.get(source, source),
