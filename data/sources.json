@@ -1,11 +1,11 @@
 {
- "at": "2026-12-28T21:06:38+00:00",
+ "at": "2026-12-28T21:21:29+00:00",
  "sources": {
   "accor": {
    "state": "live",
    "found": 16,
    "picked": 0,
-   "seconds": 20
+   "seconds": 17
   },
   "fourseasons": {
    "state": "live",
@@ -23,7 +23,7 @@
    "state": "live",
    "found": 5,
    "picked": 0,
-   "seconds": 1
+   "seconds": 0
   },
   "sunrise": {
    "state": "live",
@@ -41,7 +41,7 @@
    "state": "live",
    "found": 10,
    "picked": 0,
-   "seconds": 6
+   "seconds": 5
   },
   "linkedin": {
    "state": "live",
