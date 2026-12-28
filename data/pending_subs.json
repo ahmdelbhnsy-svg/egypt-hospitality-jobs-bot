@@ -20,8 +20,9 @@
   "chat_id": "8772185533",
   "jobs_on": true,
   "news_on": true,
-  "lang": "both",
+  "lang": null,
   "active": true,
-  "updated_at": "2026-12-28T10:56:56.509Z"
+  "welcomed": true,
+  "updated_at": "2026-12-28T10:56:59.057Z"
  }
 ]
