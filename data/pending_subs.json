@@ -10,14 +10,6 @@
   "updated_at": "2026-12-28T11:00:19.510Z"
  },
  {
-  "chat_id": "1202909120",
-  "jobs_on": false,
-  "news_on": true,
-  "lang": null,
-  "active": true,
-  "updated_at": "2026-12-28T11:11:42.906Z"
- },
- {
   "jobs_on": false,
   "news_on": false,
   "subscribed_at": "2026-12-28T11:31:31.211Z",
@@ -70,5 +62,14 @@
   "lang": "both",
   "market_on": true,
   "tips_on": true
+ },
+ {
+  "chat_id": "1202909120",
+  "jobs_on": true,
+  "news_on": true,
+  "lang": null,
+  "active": true,
+  "updated_at": "2026-12-28T12:13:21.153Z",
+  "parked": true
  }
 ]
