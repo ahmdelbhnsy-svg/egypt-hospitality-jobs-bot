@@ -281,6 +281,23 @@ setup); the flags are `jobs_on`, `news_on`, `tips_on`, `market_on` on the
 subscriber record and travel to the crawler through `/subs`. DMs honour them;
 the channel is shared, so it carries every kind for everyone.
 
+## The KV write budget (read this before adding writes)
+
+Cloudflare KV on the free plan allows **1,000 writes a day**, resetting at
+00:00 UTC (02:00 Cairo). Reads are effectively unlimited for us. On 28 December
+the crawler republished the ten welcome-pack keys on every run - about 120 writes
+an hour - and the quota ran out at 12:35 EET. Writes then returned 500 (Worker
+error 1101) while reads kept working, which meant new subscribers could not be
+saved and onboarding went silent until the reset.
+
+Rules now:
+
+- `publish_welcome_packs` and `publish_welcome_cards` publish only when the
+  pack's item ids change (`welcome_pack_stamp`, `welcome_cards_stamp`).
+- `/start` probes the store first and tells the person plainly if the write is
+  refused, instead of failing silently.
+- Before adding anything that writes to KV per run, ask what it costs per day.
+
 ## Known limitations
 
 - The "channel" is a **supergroup**, not a channel. Telegram shows no view counts
