@@ -61,7 +61,20 @@ async function logEvent(env, kind, data) {
 
 let CALLS = null;
 
+// An Arabic sentence that carries a Latin command name gets its slash and word
+// reordered on the phone ("settings/ من"). A left-to-right mark on each side of
+// the command keeps it whole, and does nothing to text that is already Latin.
+function rtlSafe(value) {
+  if (!value || typeof value !== "string") return value;
+  return value.replace(/(^|[\s(«"'،:])(\/[a-zA-Z][a-zA-Z0-9_]*)/g,
+    (match, before, command) => before + "\u200E" + command + "\u200E");
+}
+
 async function tg(env, method, payload) {
+  if (payload) {
+    if (typeof payload.text === "string") payload.text = rtlSafe(payload.text);
+    if (typeof payload.caption === "string") payload.caption = rtlSafe(payload.caption);
+  }
   const started = Date.now();
   const res = await fetch(API(env, method), {
     method: "POST",
