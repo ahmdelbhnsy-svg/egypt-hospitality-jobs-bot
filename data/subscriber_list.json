@@ -1,10 +1,10 @@
 {
- "updated_at": "2026-12-28T11:55:00Z",
+ "updated_at": "2026-12-28T11:56:48+00:00",
  "count": 24,
  "subscribers": [
   {
    "chat_id": "464712728",
-   "name": "Ahmed Elbahnasy",
+   "name": "Ahmed",
    "username": "Ahmd_Albhnsy",
    "lang": "both",
    "jobs": true,
@@ -17,7 +17,7 @@
   },
   {
    "chat_id": "5044276554",
-   "name": "Angy Hassan",
+   "name": "Angy",
    "username": "",
    "lang": "both",
    "jobs": true,
@@ -30,7 +30,7 @@
   },
   {
    "chat_id": "1474485145",
-   "name": "Hany Mahana",
+   "name": "Hany",
    "username": "",
    "lang": "en",
    "jobs": false,
@@ -43,7 +43,7 @@
   },
   {
    "chat_id": "1730077291",
-   "name": "Bin Dawood",
+   "name": "Bin",
    "username": "Bin_Dawood74",
    "lang": "ar",
    "jobs": false,
@@ -56,7 +56,7 @@
   },
   {
    "chat_id": "6202926491",
-   "name": "ehab ahmed",
+   "name": "ehab",
    "username": "",
    "lang": "ar",
    "jobs": true,
@@ -69,7 +69,7 @@
   },
   {
    "chat_id": "903354900",
-   "name": "Dina Soliman",
+   "name": "Dina",
    "username": "",
    "lang": "en",
    "jobs": true,
@@ -95,7 +95,7 @@
   },
   {
    "chat_id": "7849225559",
-   "name": "Hany Eltabey",
+   "name": "Hany",
    "username": "",
    "lang": "both",
    "jobs": true,
@@ -108,7 +108,7 @@
   },
   {
    "chat_id": "1327259761",
-   "name": "Dody Ehab",
+   "name": "Dody",
    "username": "",
    "lang": "ar",
    "jobs": true,
@@ -121,7 +121,7 @@
   },
   {
    "chat_id": "954962395",
-   "name": "Safa Alex",
+   "name": "Safa",
    "username": "SsafaAlex",
    "lang": "en",
    "jobs": true,
@@ -160,7 +160,7 @@
   },
   {
    "chat_id": "5524157451",
-   "name": "Amr Alaa",
+   "name": "Amr",
    "username": "Amr_Alaa_Eldin",
    "lang": "ar",
    "jobs": true,
@@ -173,7 +173,7 @@
   },
   {
    "chat_id": "7475075253",
-   "name": "Magdy Gerges",
+   "name": "Magdy",
    "username": "",
    "lang": "both",
    "jobs": true,
@@ -199,7 +199,7 @@
   },
   {
    "chat_id": "400058866",
-   "name": "@ Shams",
+   "name": "@",
    "username": "MNMNMN2020",
    "lang": "ar",
    "jobs": true,
@@ -212,7 +212,7 @@
   },
   {
    "chat_id": "1513595237",
-   "name": "Mido Salem",
+   "name": "Mido",
    "username": "",
    "lang": "both",
    "jobs": true,
@@ -225,7 +225,7 @@
   },
   {
    "chat_id": "1071120803",
-   "name": "Abd Elbadea Elsayed",
+   "name": "Abd Elbadea",
    "username": "",
    "lang": "ar",
    "jobs": true,
@@ -238,7 +238,7 @@
   },
   {
    "chat_id": "7952815514",
-   "name": "Mustafa Sami",
+   "name": "Mustafa",
    "username": "",
    "lang": "ar",
    "jobs": true,
@@ -251,7 +251,7 @@
   },
   {
    "chat_id": "9120226275",
-   "name": "Hanan Khattab",
+   "name": "Hanan",
    "username": "",
    "lang": "en",
    "jobs": true,
@@ -277,8 +277,8 @@
   },
   {
    "chat_id": "8772032724",
-   "name": "Recruitment Rixos Hotels, Egypt",
-   "username": "Recruitment_Rixos_Egypt",
+   "name": "",
+   "username": "",
    "lang": "both",
    "jobs": false,
    "news": false,
@@ -290,8 +290,8 @@
   },
   {
    "chat_id": "1202909120",
-   "name": "Ay El",
-   "username": "Elgeniusss",
+   "name": "",
+   "username": "",
    "lang": "both",
    "jobs": false,
    "news": true,
@@ -303,8 +303,8 @@
   },
   {
    "chat_id": "8772185533",
-   "name": "Egypt Hospitality",
-   "username": "egypthospitality",
+   "name": "",
+   "username": "",
    "lang": "both",
    "jobs": true,
    "news": true,
