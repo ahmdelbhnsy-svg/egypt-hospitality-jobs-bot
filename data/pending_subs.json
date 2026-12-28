@@ -49,5 +49,15 @@
   "first_name": "Angy",
   "chat_id": "5044276554",
   "updated_at": "2026-12-28T11:37:12.602Z"
+ },
+ {
+  "jobs_on": true,
+  "news_on": true,
+  "subscribed_at": "2026-12-28T11:39:45.293Z",
+  "active": true,
+  "username": "Ahmd_Albhnsy",
+  "first_name": "Ahmed",
+  "chat_id": "464712728",
+  "updated_at": "2026-12-28T11:39:45.293Z"
  }
 ]
