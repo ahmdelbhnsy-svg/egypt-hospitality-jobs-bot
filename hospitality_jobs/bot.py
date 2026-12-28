@@ -195,6 +195,12 @@ def publish_welcome_packs(store, config):
             payload["job:%d:%s" % (index, lang)] = render.render_job(job, lang, contact=False)
         payload["news:" + lang] = render.render_news(news[0], lang, contact=False) if news else ""
         payload["close:" + lang] = render.render_welcome_close(lang)
+    # Cloudflare KV allows a thousand writes a day on the free plan, and a run
+    # every five minutes republishing ten keys burns that by mid-morning. Publish
+    # only when the pack actually changed.
+    stamp = "|".join([j.get("uid", "") for j in jobs] + [(news[0].get("uid", "") if news else "")])
+    if store.get_state("welcome_pack_stamp") == stamp:
+        return
     body = json.dumps(payload).encode("utf-8")
     try:
         request = urllib.request.Request(
@@ -204,6 +210,7 @@ def publish_welcome_packs(store, config):
                      "User-Agent": "egypt-hospitality-bot/1.0"})
         with urllib.request.urlopen(request, timeout=30) as response:
             log("welcome packs published (%d)" % response.status)
+        store.set_state("welcome_pack_stamp", stamp)
     except Exception as exc:  # never block a run on this
         log("welcome pack publish failed: %s" % exc)
 

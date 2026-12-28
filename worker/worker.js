@@ -155,6 +155,14 @@ const TEXT = {
           : "I will send you hospitality and tourism news from Egypt as soon as it is published.") +
       "\n\n• /settings to change the language or pause either feed at any time\n• /links all our channels outside Telegram",
   },
+  resetAsk: {
+    ar: "\u26A0\uFE0F <b>متأكد إنك عايز تمسح بياناتك؟</b>\nهشيل اشتراكك واللغة والاختيارات، ومش هتوصلك رسايل تاني غير لما تعمل /start من جديد.",
+    en: "\u26A0\uFE0F <b>Erase your record?</b>\nThis removes your subscription, language and choices. You will get nothing until you send /start again.",
+  },
+  resetNo: {
+    ar: "تمام، مسحنا ولا حاجة \u2705 اشتراكك زي ما هو.",
+    en: "Cancelled \u2705 Nothing was erased, your subscription is unchanged.",
+  },
   reset: {
     ar: "تم مسح اشتراكك \u2705\nمفيش أي حاجة متسجلة عنك دلوقتي. لو عايز تبدأ من الأول ابعت /start",
     en: "Your record is erased \u2705\nNothing is stored about you now. Send /start to begin again.",
@@ -812,6 +820,15 @@ async function handleUpdate(env, update, ctx) {
           reply_markup: board,
         });
       }
+    } else if (data === "ryes" || data === "rno") {
+      if (data === "rno") {
+        await sendCard(env, chatId, "banner-info", TEXT.resetNo.ar + "\n\n" + TEXT.resetNo.en, null);
+        return;
+      }
+      const langR = (sub && sub.lang) || "both";
+      await env.SUBS.delete(key(chatId));
+      await clearMenu(env, chatId);
+      await sendCard(env, chatId, "banner-info", pick(TEXT.reset, langR), null);
     } else if (data === "tall") {
       const turnOn = !allOn(sub);
       for (const k of ["jobs", "news", "tips", "market"]) sub[k + "_on"] = turnOn;
@@ -912,6 +929,18 @@ async function handleUpdate(env, update, ctx) {
 
   if (cmd === "/start") {
     sub = sub || { jobs_on: true, news_on: true };
+    // The store can refuse a write (the free KV plan allows a thousand a day).
+    // Say so plainly instead of answering with silence.
+    try {
+      await env.SUBS.put("probe:" + chatId, "1", { expirationTtl: 60 });
+      await env.SUBS.delete("probe:" + chatId);
+    } catch (e) {
+      await tg(env, "sendMessage", {
+        chat_id: chatId,
+        text: "\u26A0\uFE0F مش قادر أسجل اشتراكك دلوقتي، المشكلة عندنا مش عندك. جرّب تاني بعد شوية.\n\nI cannot save your subscription right now - the problem is on our side. Please try again shortly.",
+      });
+      return;
+    }
     if (!sub.subscribed_at) sub.subscribed_at = new Date().toISOString();
     sub.active = true;
     sub.username = msg.chat.username || sub.username;
@@ -1015,9 +1044,14 @@ async function handleUpdate(env, update, ctx) {
       await sendCard(env, chatId, "banner-info", TEXT.gone.ar + "\n\n" + TEXT.gone.en, null);
       return;
     }
-    await env.SUBS.delete(key(chatId));
-    await clearMenu(env, chatId);
-    await sendCard(env, chatId, "banner-info", pick(TEXT.reset, sub.lang || "both"), null);
+    // Nothing is erased until the person taps the confirmation: this is the one
+    // command that destroys a record, so it never happens on a single tap.
+    await sendCard(env, chatId, "banner-info", TEXT.resetAsk.ar + "\n\n" + TEXT.resetAsk.en, {
+      inline_keyboard: [[
+        { text: "\u{1F5D1} متأكد؟ / Yes, erase", callback_data: "ryes" },
+        { text: "\u21A9\uFE0F إلغاء / Cancel", callback_data: "rno" },
+      ]],
+    });
     return;
   }
   if (cmd === "/stop") {
