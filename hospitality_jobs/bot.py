@@ -33,6 +33,10 @@ MAX_NEWS_PER_RUN = 4
 # which at most CHANNEL_BACKLOG_PER_DAY may be older roles, and backlog posts
 # are spaced at least CHANNEL_BACKLOG_GAP_MINUTES apart so they trickle through
 # the day instead of arriving in a burst. Newly found roles always go first.
+# The repo the Worker reads the welcome pack from, over plain HTTPS.
+REPO_SLUG = "ahmdelbhnsy-svg/egypt-hospitality-jobs-bot"
+RAW_BASE = "https://raw.githubusercontent.com/%s/main/" % REPO_SLUG
+
 DM_DAILY_CAP = 9
 DM_GAP_MINUTES = 30
 CHANNEL_DAILY_CAP = 9
@@ -281,24 +285,53 @@ def publish_welcome_packs(store, config):
             payload["job:%d:uid" % index] = job.get("uid") or ""
         payload["news:" + lang] = render.render_news(news[0], lang, contact=False) if news else ""
         payload["close:" + lang] = render.render_welcome_close(lang)
+    # The cards ride in the repo too, so the Worker sends them from a public URL
+    # instead of reading them out of KV.
+    cards_dir = os.path.join(getattr(store, "path", "data"), "cards")
+    try:
+        os.makedirs(cards_dir, exist_ok=True)
+    except OSError:
+        cards_dir = None
+    if cards_dir:
+        for index, job in enumerate(jobs, start=1):
+            name = "welcome-%d.png" % index
+            try:
+                with tempfile.TemporaryDirectory() as tmp:
+                    image = render_card(job, tmp, "jobs")
+                    if image and os.path.exists(image):
+                        with open(image, "rb") as src, open(os.path.join(cards_dir, name), "wb") as dst:
+                            dst.write(src.read())
+                        payload["job:%d:card" % index] = RAW_BASE + "data/cards/" + name
+            except Exception as exc:
+                log("welcome card %d not rendered: %s" % (index, exc))
+        if news:
+            try:
+                with tempfile.TemporaryDirectory() as tmp:
+                    image = render_card(news[0], tmp, "news")
+                    if image and os.path.exists(image):
+                        with open(image, "rb") as src, open(os.path.join(cards_dir, "welcome-news.png"), "wb") as dst:
+                            dst.write(src.read())
+                        payload["news:card"] = RAW_BASE + "data/cards/welcome-news.png"
+            except Exception as exc:
+                log("welcome news card not rendered: %s" % exc)
     # Cloudflare KV allows a thousand writes a day on the free plan, and a run
     # every five minutes republishing ten keys burns that by mid-morning. Publish
     # only when the pack actually changed.
     stamp = "|".join([j.get("uid", "") for j in jobs] + [(news[0].get("uid", "") if news else "")])
     if store.get_state("welcome_pack_stamp") == stamp:
         return
-    body = json.dumps(payload).encode("utf-8")
+    # The pack is a file in the repo now: the Worker reads it over HTTPS, so the
+    # content keeps refreshing all day without spending a single KV write.
+    path = os.path.join(getattr(store, "path", "data"), "welcome_pack.json")
     try:
-        request = urllib.request.Request(
-            config.worker_url.rstrip("/") + "/welcome", data=body, method="POST",
-            headers={"content-type": "application/json",
-                     "x-bot-secret": config.worker_secret,
-                     "User-Agent": "egypt-hospitality-bot/1.0"})
-        with urllib.request.urlopen(request, timeout=30) as response:
-            log("welcome packs published (%d)" % response.status)
+        payload["generated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        payload["stamp"] = stamp
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, ensure_ascii=False, indent=1)
         store.set_state("welcome_pack_stamp", stamp)
-    except Exception as exc:  # never block a run on this
-        log("welcome pack publish failed: %s" % exc)
+        log("welcome pack written to the repo")
+    except OSError as exc:  # never block a run on this
+        log("welcome pack write failed: %s" % exc)
 
 
 def publish_asset(config, key, path):

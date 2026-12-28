@@ -490,16 +490,38 @@ async function sendPackNow(env, chatId, sub, ctx) {
   if (ctx) ctx.waitUntil(job); else await job;
 }
 
+// The welcome pack is a file in the repo: read it over HTTPS so the content
+// keeps refreshing all day without spending KV writes. A minute of caching keeps
+// a burst of sends to one fetch.
+let PACK_CACHE = { at: 0, doc: null };
+
+async function readPack(env) {
+  if (PACK_CACHE.doc && Date.now() - PACK_CACHE.at < 60000) return PACK_CACHE.doc;
+  try {
+    const res = await fetch("https://raw.githubusercontent.com/" + REPO + "/main/data/welcome_pack.json",
+      { cf: { cacheTtl: 30 } });
+    if (res.ok) {
+      const doc = await res.json();
+      PACK_CACHE = { at: Date.now(), doc };
+      return doc;
+    }
+  } catch (e) { /* fall back to whatever we had, or to KV */ }
+  return PACK_CACHE.doc || null;
+}
+
 async function welcomePiece(env, entry, index) {
   const lang = entry.lang || "both";
   const kind = (entry.kinds || [])[index];
+  const pack = await readPack(env);
   if (kind === "close") {
-    const text = await env.SUBS.get("welcome:close:" + lang);
+    const text = (pack && pack["close:" + lang]) || (await env.SUBS.get("welcome:close:" + lang));
     return text ? { text, key: "banner-close" } : null;
   }
   if (kind === "news") {
-    const text = await env.SUBS.get("welcome:news:" + lang);
-    return text ? { text, key: await env.SUBS.get("welcome:newscard") } : null;
+    const text = (pack && pack["news:" + lang]) || (await env.SUBS.get("welcome:news:" + lang));
+    if (!text) return null;
+    const card = (pack && pack["news:card"]) || (await env.SUBS.get("welcome:newscard"));
+    return { text, key: card || null };
   }
   // A job piece always asks for the freshest role this chat has not had yet, so
   // a role that lands between two pieces is the one that goes out. The schedule
@@ -509,12 +531,13 @@ async function welcomePiece(env, entry, index) {
   // already sent, the newest one goes again: a slot is never left empty.
   for (const pass of ["unsent", "repeat"]) {
     for (const n of [1, 2]) {
-      const uid = (await env.SUBS.get("welcome:job:" + n + ":uid")) || ("slot:" + n);
+      const uid = (pack && pack["job:" + n + ":uid"]) || (await env.SUBS.get("welcome:job:" + n + ":uid")) || ("slot:" + n);
       if (pass === "unsent" && sent.includes(uid)) continue;
       if (pass === "repeat" && !sent.includes(uid)) continue;
-      const text = await env.SUBS.get("welcome:job:" + n + ":" + lang);
+      const text = (pack && pack["job:" + n + ":" + lang]) || (await env.SUBS.get("welcome:job:" + n + ":" + lang));
       if (!text) continue;
-      return { text, key: await env.SUBS.get("welcome:jobcard:" + n), uid };
+      const card = (pack && pack["job:" + n + ":card"]) || (await env.SUBS.get("welcome:jobcard:" + n));
+      return { text, key: card || null, uid };
     }
   }
   return null;
@@ -632,6 +655,17 @@ async function sendCard(env, chatId, key, text, markup) {
   // A banner that has been sent before is sent again by its Telegram file id:
   // no six-hundred-kilobyte read, and no image for Telegram to fetch before it
   // can answer. The first send of each banner pays that once.
+  if (String(key).startsWith("http")) {
+    const direct = { chat_id: chatId, photo: key };
+    if (text && text.length <= 1024) { direct.caption = text; direct.parse_mode = "HTML"; }
+    if (markup) direct.reply_markup = markup;
+    const sent = await tg(env, "sendPhoto", direct);
+    if (sent && sent.ok) {
+      if (!direct.caption) await tg(env, "sendMessage", plain);
+      return sent;
+    }
+    return tg(env, "sendMessage", plain);
+  }
   let fid = null;
   try { fid = await env.SUBS.get("assetfid:" + key); } catch (e) { fid = null; }
   if (!fid) {
