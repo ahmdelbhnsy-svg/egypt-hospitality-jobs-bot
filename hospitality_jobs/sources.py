@@ -263,3 +263,11 @@ SOURCES.append(("telegram", telegram_channels))
 from .linkedin_jobs import linkedin as linkedin_guest  # noqa: E402
 
 SOURCES.append(("linkedin", linkedin_guest))
+
+
+# The brands' own careers sites: no login, no rate limit worth fearing, so they
+# sit ahead of any aggregator in priority order.
+from .brands import rotana as rotana_careers, sunrise as sunrise_careers  # noqa: E402
+
+SOURCES.insert(3, ("rotana", rotana_careers))
+SOURCES.insert(4, ("sunrise", sunrise_careers))
