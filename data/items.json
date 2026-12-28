@@ -1296,7 +1296,7 @@
   "source_label": null,
   "fingerprint": "980913fd04f2d4c75536",
   "first_seen": "2026-12-28T07:09:15+00:00",
-  "broadcast_at": null,
+  "broadcast_at": "2026-12-28T07:10:40+00:00",
   "channel_at": null
  },
  "929c9ee3864f90a24912": {
@@ -1316,7 +1316,7 @@
   "source_label": null,
   "fingerprint": "fac521ba8ae5ddd51911",
   "first_seen": "2026-12-28T07:09:15+00:00",
-  "broadcast_at": null,
+  "broadcast_at": "2026-12-28T07:10:40+00:00",
   "channel_at": null
  },
  "0020f26251c6951c107c": {
@@ -1356,7 +1356,7 @@
   "source_label": null,
   "fingerprint": "8a8c64bf2d7e3e55b065",
   "first_seen": "2026-12-28T07:09:15+00:00",
-  "broadcast_at": null,
+  "broadcast_at": "2026-12-28T07:10:40+00:00",
   "channel_at": null
  },
  "d2bd07e01cad75187771": {
@@ -1397,7 +1397,7 @@
   "fingerprint": "f9af7be73c37d94b32a2",
   "first_seen": "2026-12-28T07:09:15+00:00",
   "broadcast_at": "2026-12-28T07:09:19+00:00",
-  "channel_at": null
+  "channel_at": "2026-12-28T07:10:38+00:00"
  },
  "830f241a986a91ae1e15": {
   "uid": "830f241a986a91ae1e15",
@@ -1416,7 +1416,7 @@
   "source_label": null,
   "fingerprint": "d234b5678e533a95023f",
   "first_seen": "2026-12-28T07:09:15+00:00",
-  "broadcast_at": null,
+  "broadcast_at": "2026-12-28T07:10:40+00:00",
   "channel_at": null
  },
  "6d2db8dc20a0a54a1c07": {
