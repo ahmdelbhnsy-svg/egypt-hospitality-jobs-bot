@@ -409,7 +409,9 @@ def broadcast_feed(bot, store, config, kind, limit, renderer):
         return 0
     if gap < DM_GAP_MINUTES:
         return 0
-    pending = store.pending(kind, limit=min(limit, 1))
+    pending = store.pending(kind, limit=500)
+    pending.sort(key=lambda i: i.get("posted_at") or "", reverse=True)
+    pending = pending[:min(limit, 1)]
     if not pending:
         log("%s: nothing new" % kind)
         return 0
