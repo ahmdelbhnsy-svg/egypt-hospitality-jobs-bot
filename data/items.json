@@ -1736,6 +1736,26 @@
   "source_label": null,
   "fingerprint": "f789ab5712ea2f7ad9e7",
   "first_seen": "2026-12-28T07:56:18+00:00",
+  "broadcast_at": "2026-12-28T09:26:42+00:00",
+  "channel_at": null
+ },
+ "6d7404789a327fe16369": {
+  "uid": "6d7404789a327fe16369",
+  "kind": "jobs",
+  "source": "hilton",
+  "external_id": "236712",
+  "title": "1st Commis",
+  "title_ar": null,
+  "title_en": null,
+  "employer": "Waldorf Astoria Cairo Heliopolis",
+  "city": "Cairo",
+  "url": "https://efet.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1009/job/236712",
+  "posted_at": "2026-12-28",
+  "employment_type": null,
+  "summary": null,
+  "source_label": null,
+  "fingerprint": "a354e5ed10508eeedc65",
+  "first_seen": "2026-12-28T09:26:28+00:00",
   "broadcast_at": null,
   "channel_at": null
  }
