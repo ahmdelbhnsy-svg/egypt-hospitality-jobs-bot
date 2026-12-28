@@ -1818,5 +1818,25 @@
   "first_seen": "2026-12-28T12:21:27+00:00",
   "broadcast_at": "2026-12-28T12:29:17+00:00",
   "channel_at": "2026-12-28T12:21:44+00:00"
+ },
+ "6b7cd1af84058a1423f1": {
+  "uid": "6b7cd1af84058a1423f1",
+  "kind": "jobs",
+  "source": "marriott",
+  "external_id": "P1-8028677-0",
+  "title": "Engineer I",
+  "title_ar": null,
+  "title_en": null,
+  "employer": "Sheraton Soma Bay Resort",
+  "city": "Hurghada",
+  "url": "https://careers.marriott.com/ar/engineer-i/job/P1-8028677-0",
+  "posted_at": "2026-12-28T15:43:51.026911+00:00",
+  "employment_type": "Full-Time",
+  "summary": null,
+  "source_label": null,
+  "fingerprint": "268df0dac5c65ad177a8",
+  "first_seen": "2026-12-28T16:06:13+00:00",
+  "broadcast_at": null,
+  "channel_at": null
  }
 }
