@@ -42,6 +42,11 @@ CHANNEL_NEW_GAP_MINUTES = 75
 # Candidate-facing posts: one a day at most, in the evening when the day's jobs
 # are already out, and only when at least this many fresh roles are waiting so a
 # tip never takes a job's slot. The ratio is 7 jobs + 1 news + 1 tip at the cap.
+# Nothing is published to the channel or to subscribers overnight: the crawl
+# runs around the clock, so without this the day's whole budget went out between
+# midnight and noon (on 28 Dec the posts landed at 01:30, 03:05, 04:41 ... 11:05).
+CHANNEL_FIRST_HOUR = 8
+CHANNEL_LAST_HOUR = 22
 TIP_HOUR = 18
 TIP_MIN_JOBS_WAITING = 4
 # One channel slot is held back for the tip until TIP_HOUR, so a busy morning
@@ -429,6 +434,12 @@ def dm_budget(store):
     return today, max(0, DM_DAILY_CAP - count), gap
 
 
+def posting_window_open(now=None):
+    """True between CHANNEL_FIRST_HOUR and CHANNEL_LAST_HOUR in Cairo."""
+    hour = (now or datetime.now(ZoneInfo("Africa/Cairo"))).hour
+    return CHANNEL_FIRST_HOUR <= hour < CHANNEL_LAST_HOUR
+
+
 def tip_reserved_slot(store):
     """1 while today's tip is still to come, else 0."""
     if store.get_state("tips") != "on":
@@ -445,6 +456,10 @@ def post_channel(bot, store, config, kind, limit, renderer):
         return 0
     if store.get_state("channel_paused"):
         log("channel paused by admin since %s" % store.get_state("channel_paused"))
+        return 0
+    if not posting_window_open():
+        log("channel: outside posting hours (%02d:00-%02d:00 Cairo)" % (
+            CHANNEL_FIRST_HOUR, CHANNEL_LAST_HOUR))
         return 0
     today, room, backlog_room, gap = channel_budget(store)
     reserve = tip_reserved_slot(store)
@@ -511,6 +526,10 @@ def post_channel(bot, store, config, kind, limit, renderer):
 def broadcast_feed(bot, store, config, kind, limit, renderer):
     # Subscriber DMs are paced like the channel: one item per run, spaced, and
     # capped for the day, so nobody gets six messages in a row.
+    if not posting_window_open():
+        log("%s: outside sending hours (%02d:00-%02d:00 Cairo)" % (
+            kind, CHANNEL_FIRST_HOUR, CHANNEL_LAST_HOUR))
+        return 0
     today, room, gap = dm_budget(store)
     if room <= 0:
         log("%s: dm daily cap of %d reached" % (kind, DM_DAILY_CAP))
@@ -584,7 +603,7 @@ def post_tip(bot, store, config):
     if gap < CHANNEL_NEW_GAP_MINUTES:
         return 0
     now = datetime.now(ZoneInfo("Africa/Cairo"))
-    if now.hour < TIP_HOUR:
+    if now.hour < TIP_HOUR or not posting_window_open(now):
         return 0
     # Never take a job's slot: only post a tip when real roles are waiting.
     cutoff = store.get_state("channel_since") or ""

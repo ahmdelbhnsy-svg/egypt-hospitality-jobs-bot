@@ -144,6 +144,11 @@ Admin only (silence for everyone else, no refusal, no hint the command exists):
 
 ## Pacing (as of 28 Dec 2026)
 
+Nothing at all goes to the channel or to subscribers between 22:00 and 08:00
+Cairo (`CHANNEL_FIRST_HOUR`, `CHANNEL_LAST_HOUR`). The crawl runs around the
+clock, so without the window the day's whole budget went out overnight: on 28
+December the posts landed at 01:30, 03:05, 04:41, 06:11, 07:45, then 09:05-11:05.
+
 Channel/group:
 
 - 9 posts a day in total (`CHANNEL_DAILY_CAP`)
