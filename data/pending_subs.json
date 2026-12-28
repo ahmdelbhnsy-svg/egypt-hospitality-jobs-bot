@@ -31,5 +31,12 @@
   "active": true,
   "chat_id": "8772032724",
   "updated_at": "2026-12-28T10:45:54.396Z"
+ },
+ {
+  "jobs_on": true,
+  "news_on": true,
+  "active": true,
+  "chat_id": "8772185533",
+  "updated_at": "2026-12-28T10:45:58.578Z"
  }
 ]
