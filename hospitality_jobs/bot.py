@@ -180,6 +180,56 @@ def sync_admin_state(store, config):
     log("channel %s" % ("paused since " + str(data.get("paused_at")) if data.get("paused") else "running"))
 
 
+def flush_parked_subs(store, config):
+    """Replay subscribers the Worker had to park in the repo.
+
+    The Worker writes a new subscriber straight to KV. When the daily KV write
+    budget is spent, it parks the record in data/pending_subs.json instead and
+    tells the person their messages start shortly. This puts them back in as soon
+    as KV accepts writes again.
+    """
+    path = os.path.join(getattr(store, "path", "data"), "pending_subs.json")
+    if not os.path.exists(path):
+        return 0
+    try:
+        with open(path, encoding="utf-8") as handle:
+            parked = json.load(handle) or []
+    except (OSError, ValueError):
+        return 0
+    if not isinstance(parked, list) or not parked:
+        return 0
+    if not (config.worker_url and config.worker_secret):
+        return 0
+    still = []
+    moved = 0
+    for sub in parked:
+        if not sub.get("chat_id"):
+            continue
+        try:
+            request = urllib.request.Request(
+                config.worker_url.rstrip("/") + "/subscribe",
+                data=json.dumps(sub).encode("utf-8"), method="POST",
+                headers={"content-type": "application/json",
+                         "x-bot-secret": config.worker_secret,
+                         "User-Agent": "egypt-hospitality-bot/1.0"})
+            with urllib.request.urlopen(request, timeout=20) as response:
+                ok = json.loads(response.read().decode("utf-8")).get("ok")
+            if ok:
+                moved += 1
+            else:
+                still.append(sub)
+        except Exception:
+            still.append(sub)
+    try:
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(still, handle, ensure_ascii=False, indent=1)
+    except OSError:
+        pass
+    if moved:
+        log("parked subscribers written back: %d" % moved)
+    return moved
+
+
 def publish_welcome_packs(store, config):
     """Render the first-message packs the Worker sends the moment someone joins.
 
@@ -1196,6 +1246,7 @@ def main():
 
     store.set_state("http_etags", json.dumps(http.etag_cache()))
     sync_admin_state(store, config)
+    flush_parked_subs(store, config)
     publish_welcome_packs(store, config)
     publish_welcome_cards(store, config)
     broadcast(bot, store, config)

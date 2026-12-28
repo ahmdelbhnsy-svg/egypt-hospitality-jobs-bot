@@ -9,7 +9,8 @@ async function logEvent(env, kind, data) {
   try {
     const at = new Date().toISOString();
     const k = "log:" + at + ":" + Math.random().toString(36).slice(2, 8);
-    await env.SUBS.put(k, JSON.stringify({ kind, at, ...data }), { expirationTtl: 604800 });
+    await kvPut(env, k, JSON.stringify({ kind, at, ...data }),
+      { put: { expirationTtl: 604800 } });
   } catch (e) { /* logging must never break a reply */ }
 }
 
@@ -918,14 +919,27 @@ async function handleUpdate(env, update, ctx) {
     sub = sub || { jobs_on: true, news_on: true };
     // The store can refuse a write (the free KV plan allows a thousand a day).
     // Say so plainly instead of answering with silence.
+    // A refused write must not lose the person: park the record in the repo and
+    // tell them plainly that the messages start shortly.
+    let writable = true;
     try {
-      await env.SUBS.put("probe:" + chatId, "1", { expirationTtl: 60 });
+      await kvPut(env, "probe:" + chatId, "1", { essential: true, put: { expirationTtl: 60 } });
       await env.SUBS.delete("probe:" + chatId);
     } catch (e) {
-      await tg(env, "sendMessage", {
-        chat_id: chatId,
-        text: "\u26A0\uFE0F مش قادر أسجل اشتراكك دلوقتي، المشكلة عندنا مش عندك. جرّب تاني بعد شوية.\n\nI cannot save your subscription right now - the problem is on our side. Please try again shortly.",
+      writable = false;
+    }
+    if (!writable) {
+      const parked = await parkSub(env, {
+        chat_id: String(chatId), lang: null, jobs_on: true, news_on: true,
+        tips_on: true, market_on: true, active: true,
+        username: msg.chat.username || "", first_name: msg.chat.first_name || "",
+        subscribed_at: new Date().toISOString(), welcomed: false,
       });
+      await sendCard(env, chatId, "banner-welcome",
+        parked
+          ? "\u2705 سجلناك. الرسايل هتبدأ توصلك خلال دقايق قليلة.\n\nYou are in. Messages will start arriving within a few minutes."
+          : "\u26A0\uFE0F مش قادر أسجل اشتراكك دلوقتي، جرّب تاني بعد شوية.\n\nI cannot save your subscription right now - please try again shortly.",
+        null);
       return;
     }
     if (!sub.subscribed_at) sub.subscribed_at = new Date().toISOString();
@@ -1132,7 +1146,7 @@ export default {
       const packs = await request.json().catch(() => null);
       if (!packs) return new Response("bad", { status: 400 });
       for (const [key, text] of Object.entries(packs)) {
-        await env.SUBS.put("welcome:" + key, String(text || ""));
+        await kvPut(env, "welcome:" + key, String(text || ""));
       }
       return Response.json({ ok: true, keys: Object.keys(packs).length });
     }
@@ -1165,8 +1179,23 @@ export default {
       const key = url.searchParams.get("key");
       if (!key) return new Response("bad", { status: 400 });
       const buf = await request.arrayBuffer();
-      await env.SUBS.put("asset:" + key, buf);
-      return Response.json({ ok: true, key, bytes: buf.byteLength });
+      const stored = await kvPut(env, "asset:" + key, buf);
+      return Response.json({ ok: stored, key, bytes: buf.byteLength, skipped: !stored });
+    }
+    if (url.pathname === "/subscribe" && request.method === "POST") {
+      // The crawler replays parked subscribers through here once KV accepts
+      // writes again.
+      if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
+        return new Response("forbidden", { status: 403 });
+      }
+      const sub = await request.json().catch(() => null);
+      if (!sub || !sub.chat_id) return new Response("bad", { status: 400 });
+      try {
+        await kvPut(env, key(sub.chat_id), JSON.stringify(sub), { essential: true });
+      } catch (e) {
+        return Response.json({ ok: false, reason: "kv refused" }, { status: 503 });
+      }
+      return Response.json({ ok: true, chat_id: String(sub.chat_id) });
     }
     if (url.pathname === "/migrate" && request.method === "POST") {
       // One-off: copy every subscriber out of KV into D1. Idempotent, so running
@@ -1198,8 +1227,8 @@ export default {
       }
       const key = url.searchParams.get("key");
       if (!key) return new Response("bad", { status: 400 });
-      await env.SUBS.put(key, await request.text());
-      return Response.json({ ok: true, key });
+      const stored = await kvPut(env, key, await request.text());
+      return Response.json({ ok: stored, key });
     }
     if (url.pathname === "/log") {
       if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
