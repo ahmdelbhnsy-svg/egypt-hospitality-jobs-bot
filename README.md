@@ -49,7 +49,7 @@ Two halves, two deployment paths:
 | Queue + pacing counters | `data/items.json`, `data/state.json` (committed by the workflow after each run) |
 | Content bank (candidate tips) | `data/content_bank.json` |
 | Sources | `data/sources.json`, plus `hospitality_jobs/sources.py`, `brands.py`, `linkedin_jobs.py`, `telegram_jobs.py`, `news.py` |
-| Subscribers | Cloudflare KV namespace `b027bf00fc8f484088b2e9a928ee0cac`, keys `sub:<chat_id>` |
+| Subscribers | **Neon Postgres `aurelia-hub`, table `subs`** (the durable store), read through Cloudflare KV `b027bf00fc8f484088b2e9a928ee0cac` (`sub:<chat_id>`) in front of it, with `data/pending_subs.json` behind it for the case where both are unreachable |
 | Admin switches | same KV: `admin:paused`, `admin:contact_block` |
 | Message log | same KV, keys `log:<iso-ts>:<rand>`, 7-day TTL; read via `GET /log` |
 | Reaction counts | same KV, keys `react:<chat>:<message>`; read via `GET /reactions?chat=<id>` |
@@ -280,6 +280,27 @@ Content kinds: `jobs`, `news`, `tips`, `market`. `/settings` and step two of
 setup); the flags are `jobs_on`, `news_on`, `tips_on`, `market_on` on the
 subscriber record and travel to the crawler through `/subs`. DMs honour them;
 the channel is shared, so it carries every kind for everyone.
+
+## Subscribers live in Neon
+
+The subscriber table is Neon Postgres, project `aurelia-hub`, table `subs`
+(`chat_id, name, username, lang, jobs, news, tips, market, active, joined_at, source, updated_at`).
+Neon answers SQL over plain HTTP, so the Worker needs no driver: one POST to
+`https://<host>/sql` with the connection string in the `Neon-Connection-String` header.
+
+- The Worker holds the connection string as the encrypted secret `NEON_URL`.
+  The pieces it is built from (`NEON_HOST`, `NEON_DB`, `NEON_USER`,
+  `NEON_PASSWORD`) are the variables on the Railway project `aurelia-hub`; the
+  password is also in the vault as "AURELIA Neon Postgres (aurelia-hub)".
+- Read order: KV (fast, in front) then Neon then `data/pending_subs.json`.
+  The list a broadcast or the admin view uses (`allSubs`) reads Neon first and
+  merges KV and the queue in, so nobody is ever missing from it.
+- Write order: KV, mirrored to Neon behind the reply; when KV refuses, Neon is
+  written first and the queue is the last resort. `/subscribe` (the replay the
+  crawler calls) counts a row as landed once Neon has it, even while KV is
+  refusing writes.
+- `/admin/state` reports `neon: <row count>`; if it is `null`, the store is
+  unreachable and everything falls back to KV and the queue.
 
 ## The KV write budget (read this before adding writes)
 
