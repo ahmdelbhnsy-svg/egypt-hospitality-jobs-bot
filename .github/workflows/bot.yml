@@ -22,7 +22,7 @@ jobs:
           python-version: "3.12"
 
       - name: Check Chrome (the card renderer needs it)
-        run: google-chrome --version || chromium --version || echo "no chrome: cards will fall back to text"
+        run: google-chrome --version || chromium --version || echo "no chrome found, cards fall back to text"
 
       - name: Run the bot
         env:
