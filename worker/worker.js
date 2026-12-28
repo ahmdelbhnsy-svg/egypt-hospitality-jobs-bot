@@ -186,7 +186,7 @@ const TEXT = {
     en: (n) => "\u{1F3E8} <b>Welcome to Egypt Hospitality</b>\n\n" +
       "New hospitality jobs in Egypt · hotels, restaurants and resorts · and the industry news.\n" +
       "Source: the hotels' own careers pages.\n" +
-      "Free, with no fees of any kind.\n\n" +
+      "Free, with no fees.\n\n" +
       "Each role arrives whole: the title, the city, the date it was posted, and the link to apply.\n" +
       "News comes in two lines.\n\n" +
       "What reaches you is yours to set in /settings:\n" +
