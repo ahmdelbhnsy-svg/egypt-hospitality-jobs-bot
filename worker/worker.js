@@ -82,7 +82,8 @@ async function tg(env, method, payload) {
     body: JSON.stringify(payload),
   });
   const json = await res.json().catch(() => ({}));
-  if (CALLS) CALLS.push({ m: method, ms: Date.now() - started, ok: Boolean(json && json.ok) });
+  if (CALLS) CALLS.push({ m: method, ms: Date.now() - started, ok: Boolean(json && json.ok),
+    id: (json && json.result && json.result.message_id) || null });
   // Remember what we sent and where: a message we can name is a message we can
   // take back inside Telegram's forty-eight hour window. Best effort, and never
   // in front of the reply.
@@ -360,6 +361,36 @@ async function githubFile(env, method, body, path) {
     },
     body: body ? JSON.stringify(body) : undefined,
   });
+}
+
+// A record that KV refused lives in the repo instead. Until the budget resets,
+// that parked row is the person's real record, so it is read like one.
+async function getParked(env, chatId) {
+  try {
+    const res = await githubFile(env, "GET");
+    if (!res.ok) return null;
+    const data = await res.json();
+    const list = JSON.parse(decodeURIComponent(escape(atob((data.content || "").replace(/\n/g, ""))))) || [];
+    const hit = (list || []).find((r) => String(r.chat_id) === String(chatId));
+    return hit || null;
+  } catch (e) { return null; }
+}
+
+async function removeParked(env, chatId) {
+  try {
+    const res = await githubFile(env, "GET");
+    if (!res.ok) return false;
+    const data = await res.json();
+    const list = JSON.parse(decodeURIComponent(escape(atob((data.content || "").replace(/\n/g, ""))))) || [];
+    const kept = (list || []).filter((r) => String(r.chat_id) !== String(chatId));
+    if (kept.length === list.length) return true;
+    const put = await githubFile(env, "PUT", {
+      message: "parked: erase " + chatId,
+      content: btoa(unescape(encodeURIComponent(JSON.stringify(kept, null, 1)))),
+      sha: data.sha,
+    });
+    return put.ok;
+  } catch (e) { return false; }
 }
 
 async function parkSub(env, sub) {
@@ -1048,6 +1079,7 @@ async function handleUpdate(env, update, ctx) {
     const answered = tg(env, "answerCallbackQuery", { callback_query_id: q.id });
     if (REQ_CTX) REQ_CTX.waitUntil(answered); else await answered;
     let sub = await getSub(env, chatId);
+    if (!sub) sub = await getParked(env, chatId);
     // The owner is an admin and a subscriber at once. His record can be missing
     // for a moment (a refused write, a fresh account), and a tap must still work.
     if (!sub && isAdmin(chatId)) {
@@ -1197,6 +1229,8 @@ async function handleUpdate(env, update, ctx) {
       }
       const langR = (sub && sub.lang) || "both";
       await deleteSub(env, chatId);
+      const unparked = removeParked(env, chatId);
+      if (REQ_CTX) REQ_CTX.waitUntil(unparked); else await unparked;
       await clearMenu(env, chatId);
       await sendCard(env, chatId, "banner-info", pick(TEXT.reset, langR), null);
     } else if (data === "tall") {
@@ -1377,6 +1411,7 @@ async function handleUpdate(env, update, ctx) {
     return;
   }
   if (cmd === "/reset") {
+    if (!sub) sub = await getParked(env, chatId);
     if (!sub) {
       await sendCard(env, chatId, "banner-info", TEXT.gone.ar + "\n\n" + TEXT.gone.en, null);
       return;
