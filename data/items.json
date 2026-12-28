@@ -1758,5 +1758,25 @@
   "first_seen": "2026-12-28T09:26:28+00:00",
   "broadcast_at": "2026-12-28T09:58:40+00:00",
   "channel_at": null
+ },
+ "73088158dc946b8f0374": {
+  "uid": "73088158dc946b8f0374",
+  "kind": "jobs",
+  "source": "telegram",
+  "external_id": "bta3sho8l-25268",
+  "title": "لسه متخرج وبتدور على فرصة تبدأ بيها؟",
+  "title_ar": null,
+  "title_en": null,
+  "employer": "بتاع شغل",
+  "city": "New Cairo",
+  "url": "https://t.me/bta3sho8l/25268",
+  "posted_at": "2026-12-28T10:23:33+00:00",
+  "employment_type": "Full-Time",
+  "summary": null,
+  "source_label": null,
+  "fingerprint": "7c7597665cca956c6bf9",
+  "first_seen": "2026-12-28T10:31:26+00:00",
+  "broadcast_at": "2026-12-28T10:32:03+00:00",
+  "channel_at": null
  }
 }
