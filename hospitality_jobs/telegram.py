@@ -1,6 +1,9 @@
 """Minimal Telegram Bot API client (standard library only)."""
 import json
+import mimetypes
+import os
 import time
+import uuid
 import urllib.error
 import urllib.request
 
@@ -71,6 +74,66 @@ class Telegram:
         if reply_markup:
             payload["reply_markup"] = reply_markup
         return self.call("sendMessage", payload)
+
+    def send_photo(self, chat_id, path, caption=None, reply_markup=None,
+                   retries=3):
+        """Send a PNG with the post text as its caption (Telegram caps it at 1024)."""
+        boundary = "----egypt" + uuid.uuid4().hex
+        fields = [("chat_id", str(chat_id))]
+        if caption:
+            fields.append(("caption", caption))
+            fields.append(("parse_mode", "HTML"))
+        if reply_markup:
+            fields.append(("reply_markup", json.dumps(reply_markup)))
+        chunks = []
+        for name, value in fields:
+            chunks.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\""
+                           "\r\n\r\n%s\r\n" % (boundary, name, value)).encode("utf-8"))
+        kind = mimetypes.guess_type(path)[0] or "image/png"
+        chunks.append(("--%s\r\nContent-Disposition: form-data; name=\"photo\";"
+                       " filename=\"%s\"\r\nContent-Type: %s\r\n\r\n"
+                       % (boundary, os.path.basename(path), kind)).encode("utf-8"))
+        with open(path, "rb") as handle:
+            chunks.append(handle.read())
+        chunks.append(("\r\n--%s--\r\n" % boundary).encode("utf-8"))
+        body = b"".join(chunks)
+        url = API % (self.token, "sendPhoto")
+        for attempt in range(retries + 1):
+            request = urllib.request.Request(
+                url, data=body,
+                headers={"Content-Type": "multipart/form-data; boundary=%s" % boundary})
+            try:
+                with urllib.request.urlopen(request, timeout=self.timeout) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                if not data.get("ok"):
+                    raise TelegramError(str(data.get("description")),
+                                        code=data.get("error_code"))
+                return data.get("result")
+            except urllib.error.HTTPError as exc:
+                detail = ""
+                try:
+                    detail = exc.read().decode("utf-8", "replace")
+                except Exception:  # noqa: BLE001
+                    pass
+                retry_after = None
+                try:
+                    retry_after = json.loads(detail).get("parameters", {}).get("retry_after")
+                except Exception:  # noqa: BLE001
+                    pass
+                if exc.code == 429 and attempt < retries:
+                    time.sleep(retry_after or 3)
+                    continue
+                if exc.code >= 500 and attempt < retries:
+                    time.sleep(2 * (attempt + 1))
+                    continue
+                raise TelegramError("sendPhoto -> HTTP %s %s" % (exc.code, detail),
+                                    code=exc.code, retry_after=retry_after)
+            except urllib.error.URLError as exc:
+                if attempt < retries:
+                    time.sleep(2 * (attempt + 1))
+                    continue
+                raise TelegramError("sendPhoto -> %s" % exc)
+        raise TelegramError("sendPhoto -> gave up")
 
     def updates(self, offset=None, limit=50, timeout=0):
         payload = {"limit": limit, "timeout": timeout,

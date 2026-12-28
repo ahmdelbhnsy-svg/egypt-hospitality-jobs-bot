@@ -211,8 +211,21 @@ steps down with the length of the role or hotel name (`tier()` in
 `make_card.py`) so a long title stays inside the glass panel instead of
 overflowing it. Cards are
 for the first post of the day and for department-head roles only, not for
-routine entry-level posts. The card is **not wired into the posting path yet**:
-it needs a `sendPhoto` branch in `post_channel` when the owner signs it off.
+routine entry-level posts.
+
+The posting path is wired (`post_channel` in `bot.py`), but behind the state
+switch `cards`, which is **off by default**. Turn it on by setting
+`"cards": "on"` in `data/state.json` and pushing (the same place `"tips": "on"`
+lives); the next run reads it and the workflow commits the file back.
+
+When it is on, the first job post of the day and any department-head role
+(`DEPT_HEAD_RE`) go out as a `sendPhoto` with the post text as the caption and
+the usual two contact buttons, so it is still one message. A Telegram caption
+holds 1024 characters and a job post is about 435, so the text always fits; if
+it ever does not, that post falls back to text. If Chrome is missing or the
+render fails, the post still goes out as text and the log says
+`card failed, sending text: ...`. `card_day` in state records the day the first
+card went out.
 
 ## Known limitations
 

@@ -12,7 +12,10 @@ state lives in the store.
 import hashlib
 import json
 import os
+import re
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from datetime import datetime, timezone
@@ -51,6 +54,17 @@ TIP_HOUR = 18
 TIP_MIN_JOBS_WAITING = 4
 # One channel slot is held back for the tip until TIP_HOUR, so a busy morning
 # cannot spend the slot the evening post was meant to have.
+# Cards: a picture card for the first channel post of the day and for
+# department-head roles, plain text for everything else. Telegram caps a photo
+# caption at 1024 characters and a job post is around 435, so the card carries
+# the whole post and its buttons in one message.
+CARD_CAPTION_LIMIT = 1024
+CARD_TIMEOUT_SECONDS = 180
+DEPT_HEAD_RE = re.compile(
+    r"\b(director|head|chief|general manager|gm|vp|vice president|"
+    r"executive assistant manager)\b|مدير|رئيس", re.I)
+BRAND_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "brand")
 MAX_ITEM_AGE_DAYS = 7
 # Hotel groups leave a role open for weeks, so a brand's own site gets a longer
 # window than news feeds and aggregators.
@@ -440,6 +454,38 @@ def posting_window_open(now=None):
     return CHANNEL_FIRST_HOUR <= hour < CHANNEL_LAST_HOUR
 
 
+def is_dept_head(item):
+    title = (item.get("title_en") or item.get("title") or "")
+    return bool(DEPT_HEAD_RE.search(title))
+
+
+def card_date(value):
+    """28 Dec 2026, from a posted_at timestamp."""
+    try:
+        return datetime.strptime(str(value)[:10], "%Y-%m-%d").strftime("%-d %b %Y")
+    except (TypeError, ValueError):
+        return datetime.now(ZoneInfo("Africa/Cairo")).strftime("%-d %b %Y")
+
+
+def render_card(item, out_dir):
+    """Render the brand card for one job and return the PNG path."""
+    from .arabic import city_ar
+    role = (item.get("title_en") or item.get("title") or "").strip()
+    hotel = (item.get("employer") or item.get("source_label") or "").strip()
+    city = (item.get("city") or "").strip()
+    out = os.path.join(out_dir, "card.png")
+    command = [sys.executable, os.path.join(BRAND_DIR, "make_card.py"),
+               "--role", role or "Hospitality role",
+               "--hotel", hotel or "Egypt Hospitality",
+               "--city", city or "Egypt",
+               "--city-ar", city_ar(city) or "مصر",
+               "--posted", card_date(item.get("posted_at")),
+               "--out", out]
+    subprocess.run(command, check=True, timeout=CARD_TIMEOUT_SECONDS,
+                   capture_output=True)
+    return out
+
+
 def tip_reserved_slot(store):
     """1 while today's tip is still to come, else 0."""
     if store.get_state("tips") != "on":
@@ -475,6 +521,7 @@ def post_channel(bot, store, config, kind, limit, renderer):
     backlog = [i for i in pending if not (cutoff and (i.get("first_seen") or "") >= cutoff)]
     fresh.sort(key=lambda i: i.get("posted_at") or "", reverse=True)
     backlog.sort(key=lambda i: i.get("posted_at") or "", reverse=True)
+    card_day_used = store.get_state("card_day") == today
     if fresh and gap >= CHANNEL_NEW_GAP_MINUTES:
         chosen, is_backlog = fresh[:1], False
     elif backlog and backlog_room > 0 and gap >= CHANNEL_BACKLOG_GAP_MINUTES:
@@ -488,8 +535,27 @@ def post_channel(bot, store, config, kind, limit, renderer):
     markup = render.contact_keyboard() if contact else None
     posted = []
     for item in chosen:
+        text = renderer(item, "both", contact=contact)
+        # Switch `cards` in state, default off: the owner has not signed the
+        # design off yet, so the merged code changes nothing until it is turned on.
+        use_card = (kind == "jobs" and store.get_state("cards") == "on"
+                    and len(text) <= CARD_CAPTION_LIMIT
+                    and (not card_day_used or is_dept_head(item)))
         try:
-            sent = bot.send(config.channel, renderer(item, "both", contact=contact), reply_markup=markup)
+            if use_card:
+                try:
+                    with tempfile.TemporaryDirectory() as tmp:
+                        image = render_card(item, tmp)
+                        sent = bot.send_photo(config.channel, image,
+                                              caption=text, reply_markup=markup)
+                    log("channel card sent (%s)" % (item.get("title") or "")[:40])
+                    store.set_state("card_day", today)
+                    card_day_used = True
+                except Exception as exc:  # a card is never worth losing the post
+                    log("card failed, sending text: %s" % exc)
+                    sent = bot.send(config.channel, text, reply_markup=markup)
+            else:
+                sent = bot.send(config.channel, text, reply_markup=markup)
             posted.append(item["uid"])
             mid = (sent or {}).get("message_id")
             if mid:
