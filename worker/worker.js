@@ -428,7 +428,9 @@ async function parkSub(env, sub) {
 // after they join, and a delay held open by their own request would die with it.
 const WELCOME_PATH = "data/welcome_queue.json";
 const WELCOME_FIRST_MIN = 1;
-const WELCOME_STEP_MIN = 10;
+// The whole pack lands inside the first half hour: welcome, +1, then +9 each,
+// so the last of the four arrives at minute 28.
+const WELCOME_STEP_MIN = 9;
 const DM_MIN_GAP_MIN = 30;
 
 function ghDecode(data) {
