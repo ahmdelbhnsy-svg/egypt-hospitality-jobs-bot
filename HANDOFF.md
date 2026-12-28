@@ -45,6 +45,10 @@ and the channel/group @EgyptHospitality1 (-1001950257452).
 - **KV write budget**: 1000 writes/day, resets 00:00 UTC. Per-message logging and `sent:`
   records were what exhausted it; now only the owner's chat and failures are logged.
   Subscribers no longer depend on KV: Neon is written first when KV refuses.
+- **The `SHARED_SECRET` copy in `/tmp/shared_secret` went stale on 28 Dec** (the sandbox
+  was restored from an older snapshot). The Worker and the crawler agree with each other,
+  so nothing is broken — but do not trust that file. The live value is the GitHub Actions
+  secret `SHARED_SECRET`; ask main for it rather than reading the file.
 - **The worker blocks requests without a User-Agent** (Cloudflare bot fight mode). Any
   script calling `/subs`, `/kv`, `/log` must send one — Python's urllib default is refused.
 - **`/subscribe` counts a row as landed once Neon has it.** That is why
