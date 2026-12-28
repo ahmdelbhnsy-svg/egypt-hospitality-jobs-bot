@@ -45,26 +45,25 @@ const linksKeyboard = () => {
   return { inline_keyboard: rows };
 };
 
-const topicKeyboard = (lang) => {
-  if (lang === "en") {
-    return { inline_keyboard: [[
-      { text: "Jobs", callback_data: "f:jobs" },
-      { text: "News", callback_data: "f:news" },
-      { text: "Both", callback_data: "f:both" },
-    ]] };
-  }
-  if (lang === "ar") {
-    return { inline_keyboard: [[
-      { text: "وظائف", callback_data: "f:jobs" },
-      { text: "أخبار", callback_data: "f:news" },
-      { text: "الاتنين", callback_data: "f:both" },
-    ]] };
-  }
-  return { inline_keyboard: [[
-    { text: "وظائف / Jobs", callback_data: "f:jobs" },
-    { text: "أخبار / News", callback_data: "f:news" },
-    { text: "الاتنين / Both", callback_data: "f:both" },
-  ]] };
+// Step two asks the same four kinds /settings offers, each one a toggle, so a
+// new subscriber and a returning one see one system rather than two.
+const topicKeyboard = (lang, sub) => {
+  const s = sub || {};
+  const on = (kind) => s[kind + "_on"] !== false;
+  const done = lang === "en" ? "Done" : lang === "ar" ? "\u062a\u0645" : "\u062a\u0645 / Done";
+  return {
+    inline_keyboard: [
+      [
+        { text: feedLabel(lang, "jobs", on("jobs")), callback_data: "t:jobs" },
+        { text: feedLabel(lang, "news", on("news")), callback_data: "t:news" },
+      ],
+      [
+        { text: feedLabel(lang, "tips", on("tips")), callback_data: "t:tips" },
+        { text: feedLabel(lang, "market", on("market")), callback_data: "t:market" },
+      ],
+      [{ text: "\u2705 " + done, callback_data: "fdone" }],
+    ],
+  };
 };
 
 const langKeyboard = () => ({
@@ -127,8 +126,8 @@ const TEXT = {
     en: "Messages stopped ✅\nSend /start whenever you want them back.",
   },
   step2: {
-    ar: "\u{1F4EC} <b>تحب يوصلك إيه؟</b>\nاختار وظائف بس، أخبار بس، أو الاتنين.",
-    en: "\u{1F4EC} <b>What would you like to receive?</b>\nPick jobs only, news only, or both.",
+    ar: "\u{1F4EC} <b>تحب يوصلك إيه؟</b>\nكل نوع تحت زرار: دوس عليه يشتغل أو يقف. وظايف، أخبار، نصايح مهنية، سوق وافتتاحات. لما تخلص دوس تم.",
+    en: "\u{1F4EC} <b>What would you like to receive?</b>\nEach kind is a button: tap to turn it on or off - jobs, news, career tips, market and openings. Tap Done when you are set.",
   },
   allset: {
     ar: (n, jobs, news) => "\u2705 <b>تمام، كل حاجة جاهزة</b>\n\n" +
@@ -723,7 +722,7 @@ async function handleUpdate(env, update, ctx) {
       // Step two is asked in the chosen language only. In both mode it shows the
       // Arabic line then the English one, the way the rest of the bot speaks.
       const stepTwo = pick(TEXT.step2, sub.lang);
-      const markup = topicKeyboard(sub.lang);
+      const markup = topicKeyboard(sub.lang, sub);
       if (q.message && q.message.message_id) {
         const edited = await tg(env, "editMessageText", {
           chat_id: chatId,
@@ -737,7 +736,7 @@ async function handleUpdate(env, update, ctx) {
         // message already shows step two.
         if (edited && /not modified/i.test(String(edited.description || ""))) return;
       }
-      await tg(env, "sendMessage", { chat_id: chatId, text: stepTwo, parse_mode: "HTML", reply_markup: markup });
+      await sendCard(env, chatId, "banner-settings", stepTwo, markup);
     } else if (data.startsWith("f:")) {
       const choice = data.slice(2);
       sub.jobs_on = choice === "jobs" || choice === "both";
@@ -784,20 +783,61 @@ async function handleUpdate(env, update, ctx) {
       const feed = data.slice(2);
       if (KIND_LABELS[feed]) sub[feed + "_on"] = sub[feed + "_on"] === false;
       await putSub(env, chatId, sub);
-      const stateText = pick(TEXT.settings, sub.lang || "both") + "\n\n" + feedState(sub, sub.lang || "both");
+      const firstRun = !sub.welcomed;
+      const stateText = firstRun
+        ? pick(TEXT.step2, sub.lang || "both") + "\n\n" + feedState(sub, sub.lang || "both")
+        : pick(TEXT.settings, sub.lang || "both") + "\n\n" + feedState(sub, sub.lang || "both");
+      const board = firstRun ? topicKeyboard(sub.lang || "both", sub) : settingsKeyboard(sub);
       const redrawn = await tg(env, "editMessageText", {
         chat_id: chatId,
         message_id: q.message.message_id,
         text: stateText,
         parse_mode: "HTML",
-        reply_markup: settingsKeyboard(sub),
+        reply_markup: board,
       });
       if (!redrawn || !redrawn.ok) {
         await tg(env, "editMessageReplyMarkup", {
           chat_id: chatId,
           message_id: q.message.message_id,
-          reply_markup: settingsKeyboard(sub),
+          reply_markup: board,
         });
+      }
+    } else if (data === "fdone") {
+      // Done on step two: keep the four toggles as they are and send the pack.
+      await applyMenu(env, chatId, sub.lang, String(chatId) === ADMIN_CHAT_ID);
+      const n2 = await countSubs(env);
+      const lang3 = sub.lang || "both";
+      const j3 = sub.jobs_on !== false, nw3 = sub.news_on !== false;
+      const text2 = lang3 === "en"
+        ? TEXT.allset.en(n2, j3, nw3)
+        : lang3 === "ar"
+          ? TEXT.allset.ar(n2, j3, nw3)
+          : TEXT.allset.ar(n2, j3, nw3) + "\n\n" + TEXT.allset.en(n2, j3, nw3).split("\n\nSubscribers")[0];
+      const edited3 = q.message && q.message.message_id
+        ? await tg(env, "editMessageText", { chat_id: chatId, message_id: q.message.message_id, text: text2, parse_mode: "HTML", reply_markup: settingsKeyboard(sub) })
+        : null;
+      if (!edited3 || !edited3.ok) {
+        await tg(env, "sendMessage", { chat_id: chatId, text: text2, parse_mode: "HTML", reply_markup: settingsKeyboard(sub) });
+      }
+      if (!sub.welcomed) {
+        sub.welcomed = true;
+        await putSub(env, chatId, sub);
+        const pack2 = await welcomePack(env, sub);
+        const sendPiece2 = async (piece) => {
+          if (piece.key) return sendCard(env, chatId, piece.key, piece.text, null);
+          return tg(env, "sendMessage", { chat_id: chatId, text: piece.text, parse_mode: "HTML" });
+        };
+        await sendPiece2(pack2[0]);
+        if (pack2.length > 1) {
+          const rest2 = pack2.slice(1);
+          const job2 = (async () => {
+            for (const piece of rest2) {
+              await new Promise((resolve) => setTimeout(resolve, 3000));
+              await sendPiece2(piece);
+            }
+          })();
+          if (ctx) ctx.waitUntil(job2); else await job2;
+        }
       }
     }
     return;
