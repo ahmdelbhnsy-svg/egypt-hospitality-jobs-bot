@@ -1168,6 +1168,30 @@ export default {
       await env.SUBS.put("asset:" + key, buf);
       return Response.json({ ok: true, key, bytes: buf.byteLength });
     }
+    if (url.pathname === "/migrate" && request.method === "POST") {
+      // One-off: copy every subscriber out of KV into D1. Idempotent, so running
+      // it twice is harmless; it reports what it found on each side.
+      if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
+        return new Response("forbidden", { status: 403 });
+      }
+      if (!env.DB) return new Response("no D1 binding", { status: 400 });
+      const fromKv = await listSubs({ SUBS: env.SUBS });
+      let moved = 0;
+      for (const sub of fromKv) {
+        try {
+          await putSub({ SUBS: env.SUBS, DB: env.DB }, sub.chat_id, sub);
+          moved += 1;
+        } catch (e) {
+          console.warn("migrate: failed for", sub.chat_id, e && e.message);
+        }
+      }
+      const inDb = await env.DB.prepare("SELECT COUNT(*) AS n FROM subs").first();
+      return Response.json({
+        kv_count: fromKv.length,
+        migrated: moved,
+        d1_count: (inDb && inDb.n) || 0,
+      });
+    }
     if (url.pathname === "/kv" && request.method === "POST") {
       if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
         return new Response("forbidden", { status: 403 });
