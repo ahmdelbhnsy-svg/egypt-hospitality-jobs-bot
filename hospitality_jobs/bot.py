@@ -51,6 +51,11 @@ CHANNEL_NEW_GAP_MINUTES = 75
 # midnight and noon (on 28 Dec the posts landed at 01:30, 03:05, 04:41 ... 11:05).
 CHANNEL_FIRST_HOUR = 8
 CHANNEL_LAST_HOUR = 22
+# News does not wait for the channel's nine-a-day queue: a story that just
+# landed goes out now, in its own small budget, so the channel reacts to the day
+# instead of to a counter.
+NEWS_NOW_CAP = 4
+NEWS_NOW_MIN_GAP = 20
 TIP_HOUR = 18
 TIP_MIN_JOBS_WAITING = 4
 # One channel slot is held back for the tip until TIP_HOUR, so a busy morning
@@ -603,6 +608,108 @@ def card_file_id(store, uid):
         return None
 
 
+def post_fresh_news(bot, store, config):
+    """Publish a just-landed news item immediately, channel first then DMs.
+
+    Its own budget, so it never queues behind jobs: at most NEWS_NOW_CAP a day,
+    at least NEWS_NOW_MIN_GAP minutes apart, inside the same quiet window. An
+    item already marked as posted is never sent again, which is what keeps the
+    channel free of duplicates.
+    """
+    if "news" not in config.feeds or not config.channel:
+        return 0
+    if not posting_window_open():
+        return 0
+    if store.get_state("channel_paused"):
+        return 0
+    now = datetime.now(ZoneInfo("Africa/Cairo"))
+    today = now.strftime("%Y-%m-%d")
+    if store.get_state("news_now_day") != today:
+        store.set_state("news_now_day", today)
+        store.set_state("news_now_count", "0")
+    count = int(store.get_state("news_now_count") or 0)
+    if count >= NEWS_NOW_CAP:
+        return 0
+    last = store.get_state("news_now_at") or ""
+    if last:
+        try:
+            minutes = (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds() / 60.0
+        except ValueError:
+            minutes = 10 ** 6
+        if minutes < NEWS_NOW_MIN_GAP:
+            return 0
+    cutoff = store.get_state("channel_since") or ""
+    pending = store.pending_channel("news", limit=100)
+    fresh = [i for i in pending if cutoff and (i.get("first_seen") or "") >= cutoff]
+    fresh.sort(key=lambda i: i.get("posted_at") or "", reverse=True)
+    if not fresh:
+        return 0
+    item = fresh[0]
+    text = render.render_news(item, "both", contact=store.get_state("contact_block") != "off")
+    if config.dry_run or bot is None:
+        log("DRY-RUN news now: %s" % (item.get("title") or "")[:60])
+        return 0
+    contact = store.get_state("contact_block") != "off"
+    markup = render.contact_keyboard() if contact else None
+    sent = None
+    if store.get_state("cards") == "on" and len(text) <= CARD_CAPTION_LIMIT:
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                image = render_card(item, tmp, "news")
+                sent = bot.send_photo(config.channel, image, caption=text, reply_markup=markup)
+            remember_card(store, item["uid"], sent)
+        except Exception as exc:
+            log("news now: card failed, text instead: %s" % exc)
+            sent = None
+    if sent is None:
+        sent = bot.send(config.channel, text, reply_markup=markup)
+    mid = (sent or {}).get("message_id")
+    store.mark_channel([item["uid"]])
+    store.set_state("news_now_count", str(count + 1))
+    store.set_state("news_now_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    store.set_state("last_channel_msg", str(mid or ""))
+    store.set_state("channel_last_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    try:
+        recent = json.loads(store.get_state("channel_recent") or "[]")
+    except ValueError:
+        recent = []
+    recent.append({"msg": int(mid or 0), "uid": item["uid"], "kind": "news",
+                   "title": (item.get("title") or "")[:120],
+                   "employer": item.get("source_label") or "",
+                   "city": item.get("city") or "",
+                   "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    store.set_state("channel_recent", json.dumps(recent[-60:], ensure_ascii=False))
+    log("news now: posted %s (message %s)" % ((item.get("title") or "")[:50], mid))
+    # Subscribers who asked for news get the same card, by file id, if the DM
+    # budget still has room; otherwise the normal feed picks it up later.
+    _today, dm_room, dm_gap = dm_budget(store)
+    if dm_room > 0 and dm_gap >= DM_GAP_MINUTES:
+        people = recipients(store, config, "news")
+        file_id = card_file_id(store, item["uid"])
+        delivered = 0
+        for person in people:
+            chat_id = person.get("chat_id")
+            body = render.render_news(item, person.get("lang") or "both", contact=contact)
+            try:
+                if file_id and len(body) <= CARD_CAPTION_LIMIT:
+                    bot.send_photo_id(chat_id, file_id, caption=body, reply_markup=markup)
+                else:
+                    bot.send(chat_id, body, reply_markup=markup)
+                delivered += 1
+                time.sleep(0.05)
+            except TelegramError as exc:
+                if exc.code in (400, 403):
+                    store.deactivate(chat_id)
+                else:
+                    log("news now: dm to %s failed: %s" % (chat_id, exc))
+        store.mark_broadcast([item["uid"]])
+        store.set_state("dm_day", today)
+        store.set_state("dm_count", DM_DAILY_CAP - dm_room + 1)
+        store.set_state("dm_last_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        log("news now: %d subscribers" % delivered)
+    return 1
+
+
 def tip_reserved_slot(store):
     """1 while today's tip is still to come, else 0."""
     if store.get_state("tips") != "on":
@@ -1062,6 +1169,10 @@ def main():
     publish_welcome_packs(store, config)
     publish_welcome_cards(store, config)
     broadcast(bot, store, config)
+    try:
+        post_fresh_news(bot, store, config)
+    except Exception as exc:  # the instant path must never take a run down
+        log("news now: skipped (%s)" % exc)
     try:
         run_plan(bot, store, config)
     except Exception as exc:  # a plan must never take a run down
