@@ -291,8 +291,14 @@ const pickN = (obj, lang, n) => {
 const key = (chatId) => "sub:" + chatId;
 
 async function getSub(env, chatId) {
-  const raw = await env.SUBS.get(key(chatId));
-  return raw ? JSON.parse(raw) : null;
+  // KV first. When KV refused the write, the person's real record is the parked
+  // row in the repo, and reading only KV would show them defaults and then park
+  // those defaults over their actual choices.
+  const raw = await env.SUBS.get(key(chatId)).catch(() => null);
+  if (raw) { try { return JSON.parse(raw); } catch (e) { /* fall through */ } }
+  const parked = await getParked(env, chatId);
+  if (parked) return { ...parked, parked: true };
+  return null;
 }
 
 async function putSub(env, chatId, sub) {
