@@ -1428,6 +1428,10 @@ async function handleUpdate(env, update, ctx) {
     if (data === "jt" || data === "jk") {
       const on = data === "jt";
       sub.jobs_on = on;
+      // Record the answer itself, not just the resulting switch: "kept it off"
+      // and "never answered" look the same in the toggle alone.
+      sub.jobs_answer = on ? "on" : "off";
+      sub.jobs_answer_at = new Date().toISOString();
       await putSub(env, chatId, sub);
       const langJ = sub.lang || "both";
       const answer = on
