@@ -37,7 +37,12 @@ MAX_NEWS_PER_RUN = 4
 REPO_SLUG = "ahmdelbhnsy-svg/egypt-hospitality-jobs-bot"
 RAW_BASE = "https://raw.githubusercontent.com/%s/main/" % REPO_SLUG
 
-DM_DAILY_CAP = 9
+# Subscriber DMs follow the channel, not a smaller number: every channel post
+# must reach every subscriber whose switch is on, and the channel can carry up
+# to CHANNEL_DAILY_CAP organic posts plus the four fixed plan slots (13:30 news,
+# 15:30 jobs, 18:00 tips, 20:00 jobs+poll) that ignore that cap. A cap of 9 let
+# a busy day reach the channel and stop at the subscribers.
+DM_DAILY_CAP = 13
 DM_GAP_MINUTES = 30
 CHANNEL_DAILY_CAP = 9
 CHANNEL_BACKLOG_PER_DAY = 5

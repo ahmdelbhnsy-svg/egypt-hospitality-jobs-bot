@@ -2060,18 +2060,25 @@ export default {
       if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
         return new Response("forbidden", { status: 403 });
       }
-      const events = [];
+      // Names carry an ISO timestamp, so sorting the keys and reading only the
+      // newest ones keeps this endpoint fast: reading all 400+ entries made it
+      // take over 25 seconds and burned the KV read budget.
+      const names = [];
       let cursor;
       do {
         const page = await env.SUBS.list({ cursor, limit: 1000, prefix: "log:" });
-        for (const k of page.keys) {
-          const raw = await env.SUBS.get(k.name);
-          if (raw) events.push(JSON.parse(raw));
-        }
+        for (const k of page.keys) names.push(k.name);
         cursor = page.list_complete ? null : page.cursor;
       } while (cursor);
-      events.sort((a, b) => (a.at < b.at ? -1 : 1));
-      return Response.json({ count: events.length, events: events.slice(-300) });
+      names.sort();
+      const want = Math.max(1, Math.min(300, Number(url.searchParams.get("limit") || 60)));
+      const raw = await Promise.all(names.slice(-want).map((n) => env.SUBS.get(n)));
+      const events = [];
+      for (const body of raw) {
+        if (!body) continue;
+        try { events.push(JSON.parse(body)); } catch (e) { /* skip a broken entry */ }
+      }
+      return Response.json({ count: names.length, events });
     }
 
     if (request.method !== "POST") return new Response("ok");
