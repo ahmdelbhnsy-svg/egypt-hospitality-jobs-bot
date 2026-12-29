@@ -2018,5 +2018,25 @@
   "first_seen": "2026-12-29T11:11:13+00:00",
   "broadcast_at": "2026-12-29T11:12:00+00:00",
   "channel_at": "2026-12-29T11:12:00+00:00"
+ },
+ "715bce20209d029f4566": {
+  "uid": "715bce20209d029f4566",
+  "kind": "news",
+  "source": "traveldailynews",
+  "external_id": "https://www.traveldailynews.com/aviation/km-malta-airlines-cairo-flights/",
+  "title": "KM Malta Airlines launches direct Malta – Cairo flights in March 2027",
+  "title_ar": "",
+  "title_en": "KM Malta Airlines launches direct Malta – Cairo flights in March 2027",
+  "employer": null,
+  "city": null,
+  "url": "https://www.traveldailynews.com/aviation/km-malta-airlines-cairo-flights/",
+  "posted_at": "2026-12-29T08:38:37+00:00",
+  "employment_type": null,
+  "summary": "KM Malta Airlines will launch direct flights between Malta and Cairo on 28 March 2027. The new service will operate three times weekly, strengthening connectivity with North Africa. The article KM…",
+  "source_label": "Travel Daily News",
+  "fingerprint": "km malta airlines launches direct malta cairo flights in march 2027",
+  "first_seen": "2026-12-29T12:56:13+00:00",
+  "broadcast_at": "2026-12-29T12:56:50+00:00",
+  "channel_at": "2026-12-29T12:56:50+00:00"
  }
 }
