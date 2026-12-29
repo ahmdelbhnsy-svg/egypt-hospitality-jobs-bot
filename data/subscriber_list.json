@@ -1,7 +1,20 @@
 {
- "updated_at": "2026-12-29T13:00:52+00:00",
- "count": 40,
+ "updated_at": "2026-12-29T13:05:29+00:00",
+ "count": 41,
  "subscribers": [
+  {
+   "chat_id": "858908892",
+   "name": "محمدعبدالحكيم Mohamed @⁨International Son of Nile⁩ come",
+   "username": "mohamedtito20",
+   "lang": "en",
+   "jobs": false,
+   "news": false,
+   "tips": true,
+   "market": false,
+   "joined": "2026-12-29 13:00:51.698+00",
+   "status": "active",
+   "source": "kv"
+  },
   {
    "chat_id": "7587979394",
    "name": "Hossam",
