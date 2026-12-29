@@ -2078,5 +2078,25 @@
   "first_seen": "2026-12-29T17:11:26+00:00",
   "broadcast_at": "2026-12-29T17:12:10+00:00",
   "channel_at": "2026-12-29T17:12:10+00:00"
+ },
+ "025f86f44aa61abffe7b": {
+  "uid": "025f86f44aa61abffe7b",
+  "kind": "jobs",
+  "source": "telegram",
+  "external_id": "tantajobsat-10913",
+  "title": "شاب عضو فريق في مطعم ف طنطا يكون علي درايه ب شغل الكاشير",
+  "title_ar": null,
+  "title_en": null,
+  "employer": "مطعم ف طنطا يكون علي درايه ب شغل الكاشير",
+  "city": "Tanta",
+  "url": "https://t.me/tantajobsat/10913",
+  "posted_at": "2026-12-29T17:12:11+00:00",
+  "employment_type": "Full-Time",
+  "summary": null,
+  "source_label": null,
+  "fingerprint": "0160ce2dc6931580995c",
+  "first_seen": "2026-12-29T17:26:17+00:00",
+  "broadcast_at": null,
+  "channel_at": null
  }
 }
