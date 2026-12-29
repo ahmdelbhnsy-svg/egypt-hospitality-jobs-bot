@@ -1533,6 +1533,43 @@ def broadcast(bot, store, config):
 
 # --------------------------------------------------------------------- main ---
 
+OPEN_JOBS_PATH = "data/open_jobs.json"
+
+
+def publish_open_jobs(store):
+    """Write the open roles where the bot can serve them on /jobs.
+
+    The Worker answers a subscriber in milliseconds and cannot render a card, so
+    the list is prepared here, in every run, and the Worker only reads it.
+    """
+    try:
+        rows = store.open_jobs(limit=60)
+    except Exception as exc:  # a list is never worth failing a run for
+        log("open jobs: %s" % exc)
+        return 0
+    out = []
+    for row in rows:
+        out.append({
+            "uid": row.get("uid"),
+            "title": (row.get("title") or "")[:90],
+            "title_ar": (row.get("title_ar") or "")[:90],
+            "title_en": (row.get("title_en") or "")[:90],
+            "employer": (row.get("employer") or "")[:60],
+            "city": (row.get("city") or "")[:40],
+            "url": row.get("url") or "",
+            "posted_at": row.get("posted_at") or "",
+        })
+    path = os.path.join(getattr(store, "path", "data"), "open_jobs.json")
+    try:
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                       "jobs": out}, fh, ensure_ascii=False, indent=1)
+    except OSError as exc:
+        log("open jobs: write failed: %s" % exc)
+        return 0
+    return len(out)
+
+
 def main():
     config = Config()
     store = open_store()
@@ -1575,6 +1612,7 @@ def main():
     flush_parked_subs(store, config)
     publish_welcome_packs(store, config)
     publish_welcome_cards(store, config)
+    publish_open_jobs(store)
     ensure_plan(store)
     broadcast(bot, store, config)
     try:

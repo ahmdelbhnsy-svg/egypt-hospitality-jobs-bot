@@ -152,6 +152,13 @@ class FileStore:
         rows.sort(key=lambda r: r.get("channel_at") or "")
         return rows[-1] if rows else None
 
+    def open_jobs(self, limit=60):
+        """Roles still worth offering: newest first, whatever the channel did."""
+        rows = [r for r in self.items.values()
+                if r.get("kind") == "jobs" and r.get("active", True)]
+        rows.sort(key=lambda r: r.get("posted_at") or "", reverse=True)
+        return rows[:limit]
+
     def prune(self, days=120):
         """Forget items older than this so the state file stays small."""
         cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
@@ -388,6 +395,17 @@ class PgStore:
                ORDER BY channel_at DESC
                LIMIT 1""", (kind,), fetch=True) or []
         return dict(zip(ITEM_FIELDS, rows[0])) if rows else None
+
+    def open_jobs(self, limit=60):
+        rows = self._execute(
+            """SELECT uid, kind, source, external_id, title, title_ar, title_en,
+                      employer, city, url, posted_at, employment_type, summary,
+                      source_label, fingerprint
+               FROM items
+               WHERE kind = 'jobs' AND active
+               ORDER BY posted_at DESC NULLS LAST
+               LIMIT %s""", (limit,), fetch=True) or []
+        return [dict(zip(ITEM_FIELDS, row)) for row in rows]
 
     # -- subscribers --------------------------------------------------------
     def upsert_subscriber(self, chat_id, username=None, first_name=None):
