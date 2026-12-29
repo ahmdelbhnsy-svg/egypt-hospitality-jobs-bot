@@ -901,21 +901,14 @@ def render_card(item, out_dir, kind="jobs"):
                     "--ar-eyebrow", "الوظايف المفتوحة",
                     "--ar-line", "وظايف متاحة دلوقتي"]
     elif kind == "tips":
-        tip_ar = (item.get("title_ar") or "").strip()
-        tip_en = (item.get("title_en") or item.get("title") or "Career tip").strip()
-        # The Arabic title leads and the English sits under it, the way the news
-        # card reads. Both step down when the line is long.
-        ar_size = 50 if len(tip_ar) <= 34 else 42 if len(tip_ar) <= 52 else 36
-        command += ["--role", tip_en,
-                    "--role-size", "44",
+        command += ["--role", (item.get("title_en") or item.get("title") or "Career tip").strip(),
                     "--hotel", "Egypt Hospitality · Careers",
                     "--eyebrow", "Career tip · Egypt",
                     "--city-line", "FOR CANDIDATES",
                     "--employment-type", "Career tip",
                     "--cta", "Read the tip",
                     "--ar-eyebrow", "نصيحة للمتقدمين",
-                    "--ar-line", tip_ar or "نصيحة للمقابلة",
-                    "--ar-size", str(ar_size)]
+                    "--ar-line", "نصيحة للمقابلة"]
     else:
         command += ["--role", render.tidy_title(item.get("title_en") or item.get("title") or "Hospitality role"),
                     "--hotel", (item.get("employer") or item.get("source_label") or "Egypt Hospitality").strip(),
