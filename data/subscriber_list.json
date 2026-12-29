@@ -1,7 +1,20 @@
 {
- "updated_at": "2026-12-29T14:10:31+00:00",
- "count": 41,
+ "updated_at": "2026-12-29T14:15:30+00:00",
+ "count": 42,
  "subscribers": [
+  {
+   "chat_id": "1215951831",
+   "name": "Amira Ayman",
+   "username": "AmiraAyman199",
+   "lang": "ar",
+   "jobs": false,
+   "news": true,
+   "tips": true,
+   "market": true,
+   "joined": "2026-12-29 14:11:49.81+00",
+   "status": "active",
+   "source": "kv"
+  },
   {
    "chat_id": "858908892",
    "name": "محمدعبدالحكيم Mohamed @⁨International Son of Nile⁩ come",
