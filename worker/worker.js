@@ -379,13 +379,14 @@ async function neonDeleteSub(env, chatId) {
 }
 
 async function getSub(env, chatId) {
-  // KV first. When KV refused the write, the person's real record is the parked
-  // row in the repo, and reading only KV would show them defaults and then park
-  // those defaults over their actual choices.
-  const raw = await env.SUBS.get(key(chatId)).catch(() => null);
-  if (raw) { try { return JSON.parse(raw); } catch (e) { /* fall through */ } }
+  // Neon is the record. KV only held a copy and stopped accepting writes when
+  // its budget ran out, so a KV-first read could hand back a stale choice and
+  // then write it over the real one. KV is now the last resort when Neon is
+  // unreachable, and the repo queue covers a record that reached neither.
   const neon = await neonGetSub(env, chatId).catch(() => null);
   if (neon) return neon;
+  const raw = await env.SUBS.get(key(chatId)).catch(() => null);
+  if (raw) { try { return JSON.parse(raw); } catch (e) { /* fall through */ } }
   const parked = await getParked(env, chatId);
   if (parked) return { ...parked, parked: true };
   return null;
@@ -394,19 +395,11 @@ async function getSub(env, chatId) {
 async function putSub(env, chatId, sub) {
   sub.chat_id = String(chatId);
   sub.updated_at = new Date().toISOString();
-  try {
-    await kvPut(env, key(chatId), JSON.stringify(sub), { essential: true });
-    // KV took it, so the durable copy rides behind the reply instead of in
-    // front of it.
-    const mirror = neonPutSub(env, sub).catch(() => false);
-    if (REQ_CTX) REQ_CTX.waitUntil(mirror); else await mirror;
-  } catch (e) {
-    // KV refused. Neon is the real store now, so write there before parking.
-    const saved = await neonPutSub(env, sub).catch(() => false);
-    if (saved) return sub;
-    // A refused write must never cost the person their reply: park the record
-    // in the repo and let the crawler replay it once KV accepts writes again.
-    // The parking goes out behind the reply, never in front of it.
+  // One store, written once: Neon. The KV copy is gone, so the 1000-writes-a-day
+  // budget belongs to the assets and the log again. A record that Neon refuses
+  // still goes to the repo queue, and a reply is never held up by storage.
+  const saved = await neonPutSub(env, sub).catch(() => false);
+  if (!saved) {
     const work = parkSub(env, sub);
     if (REQ_CTX) REQ_CTX.waitUntil(work); else await work;
   }

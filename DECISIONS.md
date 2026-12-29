@@ -1,0 +1,51 @@
+# Decisions the bot runs by
+
+The owner's rules first, then the operating choices made under them. Newest at
+the bottom of each list. Every entry names why, so a later change can tell a
+rule from a habit.
+
+## The owner's rules (29 Dec 2026)
+
+- **One 30-minute gap for the whole channel**, whatever path a post comes from
+  (news-now, plan slot, organic). Quiet window 22:00–08:00 is a delay, not a
+  cancel: what lands overnight goes out from 08:00, 30 minutes apart.
+- **Every channel post also reaches the subscribers** whose switch for that kind
+  is on, same card, same text, same buttons.
+- **Nothing goes out without a design.** Cards for every kind, welcome messages
+  included. A message with buttons carries the card with it.
+- **Content is read at send time** from the newest data. With nothing new, the
+  slot sends the latest thing available instead of going empty.
+- **The welcome pack**: welcome → 15 s → post 1 → 5 min → post 2 → 10 min →
+  post 3 → 15 min → post 4. After the pack, 30 minutes minimum between messages.
+- **News and market go out the moment they land** (own budget, own cap), inside
+  the same quiet window.
+- **Admin is 464712728 only.** Nobody is added as admin without his written
+  permission.
+- **Free only.** No card, no paid tier, ever. A solution that needs money is the
+  wrong solution.
+- **No publishing, deleting or account changes without his approval**; routine
+  running of the bot is delegated.
+
+## Operating decisions (the steward's, recorded 29 Dec 2026)
+
+- **13:30 carries a role, not news.** News leaves instantly, so by 13:30 the
+  news queue is empty by design; the slot would have gone empty every day.
+- **An empty jobs slot re-sends the newest role already on the channel**, channel
+  only, no DM: the subscribers have had it once already and a duplicate in their
+  private chat is spam. Nobody is warned about an empty slot.
+- **One poll a week, Friday, in the 20:00 slot.** Four weeks with no answers and
+  it gets dropped and reported.
+- **The DM daily cap follows the channel** (13 = 9 organic + 4 slots). A smaller
+  cap let the channel publish posts the subscribers never received.
+- **The day's four slots create themselves** at the first run of the day
+  (`ensure_plan`). They used to be written by hand, which meant a morning could
+  start with no slots and a silent channel.
+- **A press is counted**: channel posts link to the bot with `?start=ch`, the
+  Worker tallies presses per day under `click:<date>:ch`, and `/admin/state`
+  reports today's number.
+- **Deploying the Worker needs the KV binding in the upload metadata.** A plain
+  script upload drops it and every storage request throws 1101 (the bot went
+  silent for a minute on 28 Dec because of this). Secrets survive an upload; the
+  KV namespace binding does not.
+- **`/log` reads only the newest entries.** Reading all of them took 25 seconds
+  and burned the KV read budget.
