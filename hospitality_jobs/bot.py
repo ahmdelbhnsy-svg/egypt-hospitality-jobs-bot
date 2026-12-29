@@ -398,6 +398,30 @@ def put_kv(config, key, value):
         return response.status
 
 
+def publish_jobs_banner(store, config):
+    """One card for the /jobs list, so the list never arrives as bare text."""
+    if not (config.worker_url and config.worker_secret):
+        return
+    if store.get_state("jobs_banner") == "v1":
+        return
+    item = {
+        "title": "الوظايف المفتوحة",
+        "title_en": "Open roles",
+        "employer": "Egypt Hospitality · Careers",
+        "city": "",
+        "employment_type": "All roles",
+        "posted_at": "",
+    }
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            image = render_card(item, tmp, "list")
+            publish_asset(config, "banner-jobs", image)
+        store.set_state("jobs_banner", "v1")
+        log("jobs banner published")
+    except Exception as exc:  # a banner never blocks a run
+        log("jobs banner failed: %s" % exc)
+
+
 def publish_welcome_cards(store, config):
     """Cards for the two roles and the news item inside the welcome pack.
 
@@ -844,6 +868,15 @@ def render_card(item, out_dir, kind="jobs"):
                     "--cta", "Read the story",
                     "--ar-eyebrow", "أخبار الضيافة",
                     "--ar-line", "أخبار اليوم في الضيافة"]
+    elif kind == "list":
+        command += ["--role", (item.get("title_en") or "Open roles").strip(),
+                    "--hotel", (item.get("employer") or "Egypt Hospitality · Careers").strip(),
+                    "--eyebrow", "Open roles · Egypt",
+                    "--city-line", "EGYPT · TODAY",
+                    "--employment-type", "All roles",
+                    "--cta", "Pick a role below",
+                    "--ar-eyebrow", "الوظايف المفتوحة",
+                    "--ar-line", "وظايف متاحة دلوقتي"]
     elif kind == "tips":
         command += ["--role", (item.get("title_en") or item.get("title") or "Career tip").strip(),
                     "--hotel", "Egypt Hospitality · Careers",
@@ -1651,6 +1684,7 @@ def main():
     publish_welcome_packs(store, config)
     publish_welcome_cards(store, config)
     publish_open_jobs(store)
+    publish_jobs_banner(store, config)
     ensure_plan(store)
     broadcast(bot, store, config)
     try:

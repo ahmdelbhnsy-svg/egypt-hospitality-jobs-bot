@@ -498,6 +498,52 @@ async function githubFile(env, method, body, path) {
   });
 }
 
+// The open roles are prepared by the crawler on every run, so the answer here
+// costs one cached read and no rendering.
+const JOBS_JSON = "https://raw.githubusercontent.com/ahmdelbhnsy-svg/egypt-hospitality-jobs-bot/main/data/open_jobs.json";
+
+async function openJobs(env) {
+  try {
+    const res = await fetch(JOBS_JSON, { cf: { cacheTtl: 300, cacheEverything: true } });
+    if (!res.ok) return null;
+    const doc = await res.json();
+    return Array.isArray(doc.jobs) ? doc.jobs : null;
+  } catch (e) { return null; }
+}
+
+function filterJobs(jobs, keyword) {
+  const k = String(keyword || "").toLowerCase();
+  if (!k) return jobs;
+  return jobs.filter((j) => [j.title, j.title_ar, j.title_en, j.employer, j.city]
+    .some((v) => String(v || "").toLowerCase().includes(k)));
+}
+
+function jobsCaption(rows, lang, keyword) {
+  const head = lang === "en"
+    ? "\u{1F9FE} <b>Open roles right now</b>"
+    : lang === "ar"
+      ? "\u{1F9FE} <b>\u0627\u0644\u0648\u0638\u0627\u064a\u0641 \u0627\u0644\u0645\u062a\u0627\u062d\u0629 \u062f\u0644\u0648\u0642\u062a\u064a</b>"
+      : "\u{1F9FE} <b>\u0627\u0644\u0648\u0638\u0627\u064a\u0641 \u0627\u0644\u0645\u062a\u0627\u062d\u0629 \u062f\u0644\u0648\u0642\u062a\u064a \u00b7 Open roles right now</b>";
+  const foot = lang === "en"
+    ? "Search any word: <code>/jobs chef</code> or <code>/jobs Cairo</code>"
+    : lang === "ar"
+      ? "للبحث اكتب كلمة بعد الأمر: <code>/jobs \u0634\u064a\u0641</code> \u0648\u0644\u0627 <code>/jobs \u0627\u0644\u0642\u0627\u0647\u0631\u0629</code>"
+      : "للبحث / Search: <code>/jobs \u0634\u064a\u0641</code> \u00b7 <code>/jobs Cairo</code>";
+  const shown = [];
+  let budget = 900 - head.length - foot.length;
+  for (const j of rows) {
+    const line = "\u2022 " + (j.title || "") + (j.employer ? " \u2014 " + j.employer : "")
+      + (j.city ? " \u00b7 " + j.city : "") + (j.url ? "\n" + j.url : "");
+    if (line.length > budget) break;
+    budget -= line.length + 2;
+    shown.push(line);
+  }
+  const more = rows.length > shown.length
+    ? "\n\n+" + (rows.length - shown.length) + (lang === "en" ? " more in the bot" : " \u0643\u0645\u0627\u0646 \u0641\u064a \u0627\u0644\u0628\u0648\u062a")
+    : "";
+  return head + "\n\n" + shown.join("\n\n") + more + "\n\n" + foot;
+}
+
 // A record that KV refused lives in the repo instead. Until the budget resets,
 // that parked row is the person's real record, so it is read like one.
 async function getParked(env, chatId) {
@@ -966,8 +1012,8 @@ function cairoStamp(date) {
 // chose inside the bot, not their Telegram app language. The default list (set on
 // the bot itself) is bilingual, Arabic first.
 const CMD_BASE = {
-  ar: { start: "\u0627\u0628\u062f\u0623", settings: "\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0648\u0627\u0644\u0644\u063a\u0629", links: "\u0642\u0646\u0648\u0627\u062a\u0646\u0627", feedback: "\u0634\u0643\u0648\u0649 \u0623\u0648 \u0627\u0642\u062a\u0631\u0627\u062d", reset: "\u0627\u0645\u0633\u062d \u0628\u064a\u0627\u0646\u0627\u062a\u064a", stop: "\u0625\u064a\u0642\u0627\u0641 \u0627\u0644\u0631\u0633\u0627\u0626\u0644" },
-  en: { start: "Start", settings: "Settings and language", links: "Our channels", feedback: "Complaint or suggestion", reset: "Erase my record", stop: "Stop messages" },
+  ar: { start: "\u0627\u0628\u062f\u0623", jobs: "\u0627\u0644\u0648\u0638\u0627\u064a\u0641 \u0627\u0644\u0645\u062a\u0627\u062d\u0629", settings: "\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0648\u0627\u0644\u0644\u063a\u0629", links: "\u0642\u0646\u0648\u0627\u062a\u0646\u0627", feedback: "\u0634\u0643\u0648\u0649 \u0623\u0648 \u0627\u0642\u062a\u0631\u0627\u062d", reset: "\u0627\u0645\u0633\u062d \u0628\u064a\u0627\u0646\u0627\u062a\u064a", stop: "\u0625\u064a\u0642\u0627\u0641 \u0627\u0644\u0631\u0633\u0627\u0626\u0644" },
+  en: { start: "Start", jobs: "Open roles", settings: "Settings and language", links: "Our channels", feedback: "Complaint or suggestion", reset: "Erase my record", stop: "Stop messages" },
 };
 const CMD_ADMIN = {
   ar: { fb: "\u0627\u0644\u0634\u0643\u0627\u0648\u0649 \u0648\u0627\u0644\u0627\u0642\u062a\u0631\u0627\u062d\u0627\u062a (\u0623\u062f\u0645\u0646)", subs: "\u0627\u0644\u0645\u0634\u062a\u0631\u0643\u064a\u0646 (\u0623\u062f\u0645\u0646)", stats: "\u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0629 \u0648\u0627\u0644\u0637\u0627\u0628\u0648\u0631 (\u0623\u062f\u0645\u0646)", queue: "\u0627\u0644\u0637\u0627\u0628\u0648\u0631 (\u0623\u062f\u0645\u0646)", sources: "\u062d\u0627\u0644\u0629 \u0627\u0644\u0645\u0635\u0627\u062f\u0631 (\u0623\u062f\u0645\u0646)", find: "\u062f\u0648\u0651\u0631 \u0639\u0644\u0649 \u0648\u0638\u064a\u0641\u0629 (\u0623\u062f\u0645\u0646)", pause: "\u0648\u0642\u0651\u0641 \u0627\u0644\u0642\u0646\u0627\u0629 (\u0623\u062f\u0645\u0646)", resume: "\u0634\u063a\u0651\u0644 \u0627\u0644\u0642\u0646\u0627\u0629 (\u0623\u062f\u0645\u0646)", post: "\u0627\u0646\u0634\u0631 \u0641\u064a \u0627\u0644\u0642\u0646\u0627\u0629 (\u0623\u062f\u0645\u0646)" },
@@ -975,7 +1021,7 @@ const CMD_ADMIN = {
 };
 function commandsFor(lang, admin) {
   const pick2 = (table, c) => (lang === "ar" ? table.ar[c] : lang === "en" ? table.en[c] : table.ar[c] + " / " + table.en[c]);
-  const out = ["start", "settings", "links", "feedback", "reset", "stop"].map((c) => ({ command: c, description: pick2(CMD_BASE, c) }));
+  const out = ["start", "jobs", "settings", "links", "feedback", "reset", "stop"].map((c) => ({ command: c, description: pick2(CMD_BASE, c) }));
   if (admin) {
     for (const c of ["subs", "stats", "queue", "sources", "find", "pause", "resume", "post", "fb"]) {
       out.push({ command: c, description: pick2(CMD_ADMIN, c) });
@@ -1685,6 +1731,26 @@ async function handleUpdate(env, update, ctx) {
     } else {
       await sendCard(env, chatId, "banner-welcome", welcomeText(sub), null);
     }
+    return;
+  }
+  if (cmd === "/jobs") {
+    const keyword = String(msg.text || "").split(" ").slice(1).join(" ").trim();
+    const lang = (sub && sub.lang) || "both";
+    const jobs = await openJobs(env);
+    if (!jobs || !jobs.length) {
+      await sendCard(env, chatId, "banner-empty",
+        lang === "en" ? "No open roles in the list right now. The next one lands here the moment it is out."
+          : "مفيش وظايف في اللستة دلوقتي. أول واحدة تنزل هتوصلك هنا على طول.", null);
+      return;
+    }
+    const rows = keyword ? filterJobs(jobs, keyword) : jobs;
+    if (!rows.length) {
+      await sendCard(env, chatId, "banner-empty",
+        (lang === "en" ? "Nothing matches \"" : "مفيش حاجة مطابقة لـ \"") + keyword + "\". "
+          + (lang === "en" ? "Try a city, a hotel or a job title." : "جرّب مدينة أو فندق أو مسمى وظيفي."), null);
+      return;
+    }
+    await sendCard(env, chatId, "banner-jobs", jobsCaption(rows, lang, keyword), null);
     return;
   }
   if (cmd === "/feedback") {
