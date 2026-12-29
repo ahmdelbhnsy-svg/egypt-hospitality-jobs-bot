@@ -300,13 +300,15 @@ def render_job(job, lang="both", contact=True):
 
     url = (job.get("url") or "").strip()
 
+    link_ar = ('\U0001F517 <a href="%s">\u0642\u062f\u0651\u0645 \u0645\u0646 \u0647\u0646\u0627</a>' % escape(url)) if url else None
+    link_en = ('\U0001F517 <a href="%s">Apply here</a>' % escape(url)) if url else None
     blocks = [
         (ar_head, en_head),
         (None, None),
         ("\U0001F4CD %s" % place_ar, "\U0001F4CD %s" % place_en),
         (None, None),
         (APPLY_AR, APPLY_EN),
-        (url or None, url or None),
+        (link_ar, link_en),
         (None, None),
         (hashtag_line(city), None),
     ]
@@ -329,10 +331,10 @@ def render_news(item, lang="both", contact=True):
         blocks.append(("\U0001F4DD %s" % summary, "\U0001F4DD %s" % summary))
         blocks.append((None, None))
     if url:
-        if source:
-            line = "\U0001F517 %s" % source
-            blocks.append((line, line))
-        blocks.append((url, url))
+        label_ar = ("\u0627\u0642\u0631\u0623 \u0627\u0644\u062e\u0628\u0631 \u0645\u0646 %s" % source) if source else "\u0627\u0642\u0631\u0623 \u0627\u0644\u062e\u0628\u0631"
+        label_en = ("Read on %s" % source) if source else "Read the story"
+        blocks.append(('\U0001F517 <a href="%s">%s</a>' % (escape(url), escape(label_ar)),
+                       '\U0001F517 <a href="%s">%s</a>' % (escape(url), escape(label_en))))
         blocks.append((None, None))
     blocks.append((news_hashtags(), None))
     # The email rides in a copy button on the keyboard, not a line of text.
@@ -426,6 +428,51 @@ HELP = {
            "/settings language and feeds\n/help this message"),
 }
 HELP["both"] = HELP["ar"] + "\n\n" + HELP["en"]
+
+def card_caption(item, kind="jobs", lang="both", contact=True):
+    """The short caption for a post that carries the card.
+
+    The card already holds the title, the employer and the date, so repeating
+    them in the caption only pushes the text under the picture. Two lines: where
+    and when, then one link. Owner's rule, 29 December.
+    """
+    if kind in ("news", "market"):
+        line = " ".join(((item.get("summary") or "").strip()).split())
+        if len(line) > 200:
+            line = line[:197].rstrip() + "\u2026"
+        blocks = []
+        if line:
+            blocks.append((line, line))
+        url = (item.get("url") or "").strip()
+        source = (item.get("source_label") or "").strip()
+        if url:
+            label_ar = ("\u0627\u0642\u0631\u0623 \u0627\u0644\u062e\u0628\u0631 \u0645\u0646 %s" % source) if source else "\u0627\u0642\u0631\u0623 \u0627\u0644\u062e\u0628\u0631"
+            label_en = ("Read on %s" % source) if source else "Read the story"
+            blocks.append((None, None))
+            blocks.append(('\U0001F517 <a href="%s">%s</a>' % (escape(url), escape(label_ar)),
+                           '\U0001F517 <a href="%s">%s</a>' % (escape(url), escape(label_en))))
+        return _blocks_to_text(blocks, lang)
+    if kind == "tips":
+        ar = [l.strip() for l in item.get("lines_ar") or [] if l.strip()]
+        en = [l.strip() for l in item.get("lines_en") or [] if l.strip()]
+        blocks = []
+        for i in range(min(2, max(len(ar), len(en)))):
+            blocks.append(("\u2022 %s" % (ar[i] if i < len(ar) else en[i]),
+                           "\u2022 %s" % (en[i] if i < len(en) else ar[i])))
+        return _blocks_to_text(blocks, lang)
+    city = (item.get("city") or "").strip()
+    posted_ar = _posted_ar(item.get("posted_at"))
+    posted_en = _posted_en(item.get("posted_at"))
+    ar_line = " \u00b7 ".join(x for x in (city_ar(city) or "\u0645\u0635\u0631", posted_ar) if x)
+    en_line = " \u00b7 ".join(x for x in (city or "Egypt", posted_en) if x)
+    blocks = [("\U0001F4CD %s" % ar_line, "\U0001F4CD %s" % en_line)]
+    url = (item.get("url") or "").strip()
+    if url:
+        blocks.append((None, None))
+        blocks.append(('\U0001F517 <a href="%s">\u0642\u062f\u0651\u0645 \u0645\u0646 \u0647\u0646\u0627</a>' % escape(url),
+                       '\U0001F517 <a href="%s">Apply here</a>' % escape(url)))
+    return _blocks_to_text(blocks, lang)
+
 
 def render_tip(item, lang="both", contact=True):
     """A candidate-facing post: same house style, no apply link, same boxes."""

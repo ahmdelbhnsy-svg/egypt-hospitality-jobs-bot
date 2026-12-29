@@ -1008,12 +1008,22 @@ def post_fresh_news(bot, store, config):
     contact = store.get_state("contact_block") != "off"
     markup = render.contact_keyboard(bot_button=True) if contact else None
     text = with_bot_line(text)
+    card_kind = "market" if kind == "market" else "news"
+    caption = None
+    if store.get_state("cards") == "on":
+        try:
+            caption = with_bot_line(render.card_caption(item, card_kind, "both", contact=contact))
+        except Exception as exc:
+            log("news now: caption failed, full text instead: %s" % exc)
+            caption = None
+        if caption and len(caption) > CARD_CAPTION_LIMIT:
+            caption = None
     sent = None
-    if store.get_state("cards") == "on" and len(text) <= CARD_CAPTION_LIMIT:
+    if caption:
         try:
             with tempfile.TemporaryDirectory() as tmp:
-                image = render_card(item, tmp, "market" if kind == "market" else "news")
-                sent = bot.send_photo(config.channel, image, caption=text, reply_markup=markup)
+                image = render_card(item, tmp, card_kind)
+                sent = bot.send_photo(config.channel, image, caption=caption, reply_markup=markup)
             remember_card(store, item["uid"], sent)
         except Exception as exc:
             log("news now: card failed, text instead: %s" % exc)
@@ -1103,14 +1113,26 @@ def dm_post(bot, store, config, kind, item, uid, renderer, contact):
         except Exception as exc:  # a bad item never blocks the rest
             log("dm %s: render failed for %s: %s" % (kind, person.get("chat_id"), exc))
             continue
-        fits = cards_on and len(text) <= CARD_CAPTION_LIMIT
+        caption = None
+        if cards_on:
+            try:
+                caption = render.card_caption(item, kind, lang, contact=contact)
+                if kind == "jobs":
+                    caption = still_open_line(store, item) + caption
+                caption = with_bot_line(caption)
+            except Exception as exc:
+                log("dm %s: caption failed for %s: %s" % (kind, person.get("chat_id"), exc))
+                caption = None
+            if caption and len(caption) > CARD_CAPTION_LIMIT:
+                caption = None
+        fits = caption is not None
         try:
             if fits and file_id:
-                bot.send_photo_id(person["chat_id"], file_id, caption=text, reply_markup=markup)
+                bot.send_photo_id(person["chat_id"], file_id, caption=caption, reply_markup=markup)
             elif fits:
                 with tempfile.TemporaryDirectory() as tmp:
                     image = render_card(item, tmp, kind)
-                    uploaded = bot.send_photo(person["chat_id"], image, caption=text,
+                    uploaded = bot.send_photo(person["chat_id"], image, caption=caption,
                                               reply_markup=markup)
                 remember_card(store, uid, uploaded)
                 file_id = card_file_id(store, uid)
@@ -1155,7 +1177,6 @@ def post_channel(bot, store, config, kind, limit, renderer):
     backlog = drop_recent_urls(store, backlog)
     fresh.sort(key=lambda i: i.get("posted_at") or "", reverse=True)
     backlog.sort(key=lambda i: i.get("posted_at") or "", reverse=True)
-    card_day_used = store.get_state("card_day") == today
     if fresh and gap >= CHANNEL_NEW_GAP_MINUTES:
         chosen, is_backlog = fresh[:1], False
     elif backlog and backlog_room > 0 and gap >= CHANNEL_BACKLOG_GAP_MINUTES:
@@ -1173,23 +1194,30 @@ def post_channel(bot, store, config, kind, limit, renderer):
         if kind == "jobs":
             text = still_open_line(store, item) + text
         text = with_bot_line(text)
-        # Switch `cards` in state, default off: the owner has not signed the
-        # design off yet, so the merged code changes nothing until it is turned on.
-        use_card = (kind in CARD_KINDS and store.get_state("cards") == "on"
-                    and len(text) <= CARD_CAPTION_LIMIT
-                    and (not card_day_used
-                         or (kind == "jobs" and is_dept_head(item))))
+        # Owner's rule, 29 December: every post on the channel carries the card,
+        # not only the first one of the day. The card holds the title, employer
+        # and date, so the caption is the short version.
+        caption = None
+        if kind in CARD_KINDS and store.get_state("cards") == "on":
+            try:
+                caption = render.card_caption(item, kind, "both", contact=contact)
+                if kind == "jobs":
+                    caption = still_open_line(store, item) + caption
+                caption = with_bot_line(caption)
+            except Exception as exc:  # a caption never blocks the post
+                log("card caption failed, full text instead: %s" % exc)
+                caption = None
+            if caption and len(caption) > CARD_CAPTION_LIMIT:
+                caption = None
         try:
-            if use_card:
+            if caption:
                 try:
                     with tempfile.TemporaryDirectory() as tmp:
                         image = render_card(item, tmp, kind)
                         sent = bot.send_photo(config.channel, image,
-                                              caption=text, reply_markup=markup)
+                                              caption=caption, reply_markup=markup)
                     remember_card(store, item["uid"], sent)
                     log("channel %s card sent (%s)" % (kind, (item.get("title") or "")[:40]))
-                    store.set_state("card_day", today)
-                    card_day_used = True
                 except Exception as exc:  # a card is never worth losing the post
                     log("card failed, sending text: %s" % exc)
                     sent = bot.send(config.channel, text, reply_markup=markup)
@@ -1373,13 +1401,22 @@ def post_tip(bot, store, config):
     contact = store.get_state("contact_block") != "off"
     markup = render.contact_keyboard(bot_button=True) if contact else None
     tip_text = with_bot_line(render.render_tip(item, "both", contact=contact))
+    tip_caption = None
+    if store.get_state("cards") == "on":
+        try:
+            tip_caption = with_bot_line(render.card_caption(item, "tips", "both", contact=contact))
+        except Exception as exc:
+            log("tip: caption failed, full text instead: %s" % exc)
+            tip_caption = None
+        if tip_caption and len(tip_caption) > CARD_CAPTION_LIMIT:
+            tip_caption = None
     try:
         sent = None
-        if (store.get_state("cards") == "on" and len(tip_text) <= CARD_CAPTION_LIMIT):
+        if tip_caption:
             try:
                 with tempfile.TemporaryDirectory() as tmp:
                     image = render_card(item, tmp, "tips")
-                    sent = bot.send_photo(config.channel, image, caption=tip_text,
+                    sent = bot.send_photo(config.channel, image, caption=tip_caption,
                                           reply_markup=markup)
                 log("tip card sent (%s)" % (item.get("id") or ""))
             except Exception as exc:  # a card is never worth losing the tip
