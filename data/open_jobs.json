@@ -1,6 +1,16 @@
 {
- "at": "2026-12-29T17:05:35+00:00",
+ "at": "2026-12-29T17:11:45+00:00",
  "jobs": [
+  {
+   "uid": "84908cfec4ea9b372b15",
+   "title": "شاب مساعد شيف في مطعم ف طنطا",
+   "title_ar": "",
+   "title_en": "",
+   "employer": "مطعم ف طنطا",
+   "city": "Tanta",
+   "url": "https://t.me/tantajobsat/10910",
+   "posted_at": "2026-12-29T17:10:38+00:00"
+  },
   {
    "uid": "63410942304539256345",
    "title": "Mgr-Restaurant",
@@ -590,16 +600,6 @@
    "city": "Sharm El-Sheikh",
    "url": "https://careers.accor.com/global/en/job/guest-relations-agent-russian-speaker-in-rixos-premium-seagate-sharm-el-sheikh-egypt-jid-120394",
    "posted_at": "2026-12-10T15:26:01+00:00"
-  },
-  {
-   "uid": "4ad57c7cd46e5fc973d4",
-   "title": "Executive Sous Chef",
-   "title_ar": "",
-   "title_en": "",
-   "employer": "Sofitel Cairo Nile El Gezirah",
-   "city": "Cairo",
-   "url": "https://careers.accor.com/global/en/job/executive-sous-chef-in-sofitel-cairo-nile-el-gezirah-cairo-egypt-jid-36117",
-   "posted_at": "2026-12-09T07:49:18+00:00"
   }
  ]
 }
