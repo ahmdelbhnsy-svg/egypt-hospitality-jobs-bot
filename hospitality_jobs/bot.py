@@ -708,6 +708,32 @@ KNOWN_BRANDS = (
 PAY_RE = re.compile(r"(راتب|salary|egp|جنيه|\$|usd|per month|شهري|\bpaid\b)", re.I)
 
 
+def drop_recent_urls(store, rows, days=14):
+    """The owner's rule: the same link never goes out twice inside two weeks.
+
+    A role re-crawled under a slightly different title keeps the same link, so
+    the link - not the title - is what decides whether it is new.
+    """
+    kept = []
+    for row in rows:
+        try:
+            if store.url_posted_recently(row.get("url"), days):
+                continue
+        except Exception:  # a store that cannot answer never blocks a post
+            pass
+        kept.append(row)
+    return kept
+
+
+def still_open_line(store, item):
+    """A role that comes back after the two-week window says so."""
+    try:
+        last = store.url_last_posted(item.get("url"))
+    except Exception:
+        last = None
+    return "\U0001F501 \u0644\u0633\u0647 \u0645\u0641\u062a\u0648\u062d\u0629 / Still open\n" if last else ""
+
+
 def role_rank(item):
     """Known group first, then the newest posting, then one that shows pay."""
     emp = ((item.get("employer") or "") + " " + (item.get("source_label") or "")).lower()
@@ -912,6 +938,7 @@ def post_fresh_news(bot, store, config):
     cutoff = store.get_state("channel_since") or ""
     pending = store.pending_channel("news", limit=100)
     fresh = [i for i in pending if cutoff and (i.get("first_seen") or "") >= cutoff]
+    fresh = drop_recent_urls(store, fresh)
     fresh.sort(key=lambda i: i.get("posted_at") or "", reverse=True)
     if not fresh:
         return 0
@@ -1012,6 +1039,8 @@ def dm_post(bot, store, config, kind, item, uid, renderer, contact):
         lang = person.get("lang") or "both"
         try:
             text = renderer(item, lang, contact=contact)
+            if kind == "jobs":
+                text = still_open_line(store, item) + text
         except Exception as exc:  # a bad item never blocks the rest
             log("dm %s: render failed for %s: %s" % (kind, person.get("chat_id"), exc))
             continue
@@ -1063,6 +1092,8 @@ def post_channel(bot, store, config, kind, limit, renderer):
     cutoff = store.get_state("channel_since") or ""
     fresh = [i for i in pending if cutoff and (i.get("first_seen") or "") >= cutoff]
     backlog = [i for i in pending if not (cutoff and (i.get("first_seen") or "") >= cutoff)]
+    fresh = drop_recent_urls(store, fresh)
+    backlog = drop_recent_urls(store, backlog)
     fresh.sort(key=lambda i: i.get("posted_at") or "", reverse=True)
     backlog.sort(key=lambda i: i.get("posted_at") or "", reverse=True)
     card_day_used = store.get_state("card_day") == today
@@ -1079,7 +1110,10 @@ def post_channel(bot, store, config, kind, limit, renderer):
     markup = render.contact_keyboard(bot_button=True) if contact else None
     posted = []
     for item in chosen:
-        text = with_bot_line(renderer(item, "both", contact=contact))
+        text = renderer(item, "both", contact=contact)
+        if kind == "jobs":
+            text = still_open_line(store, item) + text
+        text = with_bot_line(text)
         # Switch `cards` in state, default off: the owner has not signed the
         # design off yet, so the merged code changes nothing until it is turned on.
         use_card = (kind in CARD_KINDS and store.get_state("cards") == "on"
@@ -1151,6 +1185,7 @@ def broadcast_feed(bot, store, config, kind, limit, renderer):
     if gap < DM_GAP_MINUTES:
         return 0
     pending = store.pending(kind, limit=500)
+    pending = drop_recent_urls(store, pending)
     pending.sort(key=role_rank)
     pending = pending[:min(limit, 1)]
     if not pending:
@@ -1436,6 +1471,7 @@ def run_plan(bot, store, config):
             if not pending and kind == "market":
                 pending = [i for i in store.pending_channel("news", limit=500)
                            if i.get("uid") not in used]
+                pending = drop_recent_urls(store, pending)
                 pending.sort(key=role_rank)
                 if pending:
                     log("plan: no market story for %s, sending news instead" % entry.get("at"))
@@ -1453,6 +1489,8 @@ def run_plan(bot, store, config):
                 continue
             item = pending[0]
             text = renderer(item, "both", contact=contact)
+            if kind == "jobs":
+                text = still_open_line(store, item) + text
             out_kind = kind
             uid = item.get("uid")
             used.add(uid)

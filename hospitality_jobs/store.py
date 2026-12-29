@@ -152,6 +152,39 @@ class FileStore:
         rows.sort(key=lambda r: r.get("channel_at") or "")
         return rows[-1] if rows else None
 
+    def url_posted_recently(self, url, days=14):
+        """True when this exact link went out in the last `days`.
+
+        The title is not enough: a role re-crawled with a different title gets a
+        new uid and used to come back as if it were new. The link is the one
+        thing that does not change.
+        """
+        if not url:
+            return False
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        for r in self.items.values():
+            if (r.get("url") or "") != url:
+                continue
+            for key in ("channel_at", "broadcast_at"):
+                at = r.get(key) or ""
+                if at and at >= cutoff:
+                    return True
+        return False
+
+    def url_last_posted(self, url):
+        """When this link last went out, if it ever did."""
+        best = ""
+        if not url:
+            return None
+        for r in self.items.values():
+            if (r.get("url") or "") != url:
+                continue
+            for key in ("channel_at", "broadcast_at"):
+                at = r.get(key) or ""
+                if at > best:
+                    best = at
+        return best or None
+
     def open_jobs(self, limit=60):
         """Roles still worth offering: newest first, whatever the channel did."""
         rows = [r for r in self.items.values()
@@ -395,6 +428,27 @@ class PgStore:
                ORDER BY channel_at DESC
                LIMIT 1""", (kind,), fetch=True) or []
         return dict(zip(ITEM_FIELDS, rows[0])) if rows else None
+
+    def url_posted_recently(self, url, days=14):
+        if not url:
+            return False
+        rows = self._execute(
+            """SELECT 1 FROM items
+               WHERE url = %s
+                 AND (channel_at >= now() - interval '%s days'
+                      OR broadcast_at >= now() - interval '%s days')
+               LIMIT 1""", (url, days, days), fetch=True) or []
+        return bool(rows)
+
+    def url_last_posted(self, url):
+        if not url:
+            return None
+        rows = self._execute(
+            "SELECT greatest(max(channel_at), max(broadcast_at)) AS at FROM items WHERE url = %s",
+            (url,), fetch=True) or []
+        if not rows or not rows[0] or not rows[0][0]:
+            return None
+        return rows[0][0].isoformat() if hasattr(rows[0][0], "isoformat") else str(rows[0][0])
 
     def open_jobs(self, limit=60):
         rows = self._execute(
