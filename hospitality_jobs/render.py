@@ -342,7 +342,7 @@ def render_news(item, lang="both", contact=True):
 
 
 WELCOME_CLOSE = {
-    "ar": ("\U0001F4EC دي أحدث الوظائف المفتوحة دلوقتي. هبعتلك كل جديد أول ما ينزل.\n"
+    "ar": ("\U0001F4EC دي أحدث الوظايف المفتوحة دلوقتي. هبعتلك كل جديد أول ما ينزل.\n"
            "• /settings تغيّر اللغة أو توقف أي نوع\n• /links كل قنواتنا"),
     "en": ("\U0001F4EC Those are the newest roles open right now. I will send you new ones as they arrive.\n"
            "• /settings to change the language or pause either feed\n• /links all our channels"),
@@ -359,8 +359,8 @@ def render_welcome_close(lang="both"):
 
 WELCOME = {
     "ar": ("\U0001F3E8 <b>أهلاً بيك في Egypt Hospitality</b>\n\n"
-           "هبعتلك وظائف الضيافة الجديدة في مصر، وأخبار القطاع، أول ما تنزل.\n\n"
-           "• /settings تغيّر اللغة أو تختار وظائف بس أو أخبار بس\n"
+           "هبعتلك وظايف الضيافة الجديدة في مصر، وأخبار القطاع، أول ما تنزل.\n\n"
+           "• /settings تغيّر اللغة أو تختار وظايف بس أو أخبار بس\n"
            "• /stop توقف الرسائل، و/start ترجع تشترك\n\n"
            "مشتركين معانا دلوقتي: <b>%d</b>"),
     "en": ("\U0001F3E8 <b>Welcome to Egypt Hospitality</b>\n\n"
@@ -389,7 +389,7 @@ SETTINGS_TEXT = {
 
 LINKS_TEXT = {
     "ar": ("\U0001F4E3 <b>قنوات Egypt Hospitality</b>\n"
-           "تابعنا في أي مكان تحبه، وكل قناة بتنزل نفس الوظائف والأخبار."),
+           "تابعنا في أي مكان تحبه، وكل قناة بتنزل نفس الوظايف والأخبار."),
     "en": ("\U0001F4E3 <b>Egypt Hospitality channels</b>\n"
            "Follow us wherever you like - every channel carries the same jobs and news."),
 }

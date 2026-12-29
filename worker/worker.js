@@ -162,7 +162,7 @@ const langKeyboard = () => ({
 // so the mark goes first and the label stays short enough to read whole on a
 // phone in both languages.
 const KIND_LABELS = {
-  jobs: { ar: "وظائف", en: "Jobs" },
+  jobs: { ar: "وظايف", en: "Jobs" },
   news: { ar: "أخبار", en: "News" },
   tips: { ar: "نصايح", en: "Tips" },
   market: { ar: "سوق", en: "Market" },
@@ -212,7 +212,7 @@ const TEXT = {
       "كل وظيفة بتوصلك كاملة: المسمى، المدينة، تاريخ النشر، ولينك التقديم.\n" +
       "والخبر في سطرين.\n\n" +
       "اللي يوصلك تحدده أنت من /settings\n" +
-      "وظايف · أخبار · نصائح للمرشحين · أخبار السوق\n\n" +
+      "وظايف · أخبار · نصايح للمرشحين · أخبار السوق\n\n" +
       "ولو تعرف حد في الضيافة بيدوّر على شغل، ابعتله البوت.",
     en: (n) => "\u{1F3E8} <b>Welcome to Egypt Hospitality</b>\n\n" +
       "New hospitality jobs in Egypt · hotels, restaurants and resorts · and the industry news.\n" +
@@ -229,7 +229,7 @@ const TEXT = {
     en: "⚙️ <b>Your settings</b>\nPick your language, and turn each feed on or off.",
   },
   links: {
-    ar: "\u{1F4E3} <b>قنوات Egypt Hospitality</b>\nتابعنا في أي مكان تحبه، وكل قناة بتنزل نفس الوظائف والأخبار.",
+    ar: "\u{1F4E3} <b>قنوات Egypt Hospitality</b>\nتابعنا في أي مكان تحبه، وكل قناة بتنزل نفس الوظايف والأخبار.",
     en: "\u{1F4E3} <b>Egypt Hospitality channels</b>\nFollow us wherever you like - every channel carries the same jobs and news.",
   },
   stopped: {
@@ -242,8 +242,8 @@ const TEXT = {
   },
   allset: {
     ar: (n, jobs, news) => "\u2705 <b>تمام، كل حاجة جاهزة</b>\n\n" +
-      (jobs && news ? "هبعتلك وظائف الضيافة الجديدة في مصر وأخبار القطاع أول ما تنزل."
-        : jobs ? "هبعتلك وظائف الضيافة الجديدة في مصر أول ما تنزل."
+      (jobs && news ? "هبعتلك وظايف الضيافة الجديدة في مصر وأخبار القطاع أول ما تنزل."
+        : jobs ? "هبعتلك وظايف الضيافة الجديدة في مصر أول ما تنزل."
           : "هبعتلك أخبار الضيافة والسياحة في مصر أول ما تنزل.") +
       "\n\n• /settings تغيّر اللغة أو توقف أي نوع في أي وقت\n• /links كل قنواتنا عشان تتابعنا بره تليجرام",
     en: (n, jobs, news) => "\u2705 <b>All set</b>\n\n" +
@@ -257,7 +257,7 @@ const TEXT = {
     en: "\u26A0\uFE0F <b>Erase your record?</b>\nThis removes your subscription, language and choices. You will get nothing until you send /start again.",
   },
   resetNo: {
-    ar: "تمام، مسحنا ولا حاجة \u2705 اشتراكك زي ما هو.",
+    ar: "ممسحنا أي حاجة \u2705 اشتراكك زي ما هو.",
     en: "Cancelled \u2705 Nothing was erased, your subscription is unchanged.",
   },
   reset: {
@@ -1309,8 +1309,8 @@ async function welcomePack(env, sub) {
     const empty = lang === "en"
       ? "Nothing is open right now. The first roles will arrive here the moment they are found."
       : lang === "ar"
-        ? "مفيش وظائف متاحة دلوقتي. أول ما نلاقي وظائف جديدة هتوصلك هنا."
-        : "مفيش وظائف متاحة دلوقتي. أول ما نلاقي وظائف جديدة هتوصلك هنا.\n\nNothing is open right now - the first roles will arrive here the moment they are found.";
+        ? "مفيش وظايف متاحة دلوقتي. أول ما نلاقي وظايف جديدة هتوصلك هنا."
+        : "مفيش وظايف متاحة دلوقتي. أول ما نلاقي وظايف جديدة هتوصلك هنا.\n\nNothing is open right now - the first roles will arrive here the moment they are found.";
     out.push({ text: empty, key: "banner-empty" });
   }
   return out;

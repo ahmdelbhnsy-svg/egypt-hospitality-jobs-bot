@@ -509,7 +509,7 @@ def settings_keyboard(subscriber):
             "callback_data": "l:%s" % code})
     return {"inline_keyboard": [
         lang_buttons,
-        [{"text": ("وظائف ✅" if jobs else "وظائف ❌"), "callback_data": "t:jobs"},
+        [{"text": ("وظايف ✅" if jobs else "وظايف ❌"), "callback_data": "t:jobs"},
          {"text": ("أخبار ✅" if news_on else "أخبار ❌"), "callback_data": "t:news"}],
     ]}
 
