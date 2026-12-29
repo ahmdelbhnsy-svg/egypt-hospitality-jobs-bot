@@ -48,7 +48,12 @@ JOBS_CHANNEL_DAILY_CAP = 3
 DM_JOBS_DAILY_CAP = 8
 DM_DAILY_CAP = 13
 DM_GAP_MINUTES = 30
-CHANNEL_DAILY_CAP = 9
+# The ceiling has to sit above the day's plan, not under it: three roles plus
+# the four slots is seven, and an instant news item can add two more. At nine
+# the ceiling started cancelling the evening slots on a busy day (29 Dec: five
+# roles from before the three-a-day rule used up the room and the 15:30 market
+# slot had none), so it moves to eleven.
+CHANNEL_DAILY_CAP = 11
 CHANNEL_BACKLOG_PER_DAY = 5
 CHANNEL_BACKLOG_GAP_MINUTES = 90
 # New items jump the queue but still keep their distance: without this, three

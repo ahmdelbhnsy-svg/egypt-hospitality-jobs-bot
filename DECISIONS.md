@@ -61,3 +61,11 @@ rule from a habit.
   normal case and is no longer printed as an error.
 - **`/jobs` serves the pool**: up to six open roles with their links, searchable
   with `/jobs <word>`, on the carnelian list card, in every subscriber's menu.
+
+- **The channel ceiling is eleven, not nine.** The day's plan is three roles
+  plus four slots, and an instant news item can add two more, so a ceiling of
+  nine sits under the plan and starts cancelling the evening slots. On 29 Dec
+  five roles posted before the three-a-day rule took effect and the 15:30 market
+  slot found no room. Eleven leaves the plan room without opening the channel to
+  a flood.
+
