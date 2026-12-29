@@ -1,11 +1,11 @@
 {
- "at": "2026-12-29T08:11:07+00:00",
+ "at": "2026-12-29T08:26:10+00:00",
  "sources": {
   "accor": {
    "state": "live",
    "found": 16,
    "picked": 0,
-   "seconds": 17
+   "seconds": 18
   },
   "fourseasons": {
    "state": "live",
@@ -35,7 +35,7 @@
    "state": "live",
    "found": 0,
    "picked": 0,
-   "seconds": 0
+   "seconds": 1
   },
   "telegram": {
    "state": "live",
