@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from html import unescape
 
-from .http import FetchError, fetch
+from .http import FetchError, NotModified, fetch
 from .models import norm
 
 FEEDS = [
@@ -147,6 +147,11 @@ def collect():
     for source, url, lang, needs_egypt in FEEDS:
         try:
             found.extend(parse_feed(source, url, lang, needs_egypt))
+        except NotModified:
+            # A 304 is the feed saying "nothing new since last time", which is
+            # the normal answer for most feeds on most runs. It used to be
+            # printed as a failure, which read like an outage that never was.
+            continue
         except Exception as exc:  # noqa: BLE001
             print("news feed %s failed: %s" % (source, exc))
     return found
