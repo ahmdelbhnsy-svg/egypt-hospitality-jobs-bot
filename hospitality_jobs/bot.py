@@ -19,7 +19,7 @@ import tempfile
 import time
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from . import http, news, render, sources
@@ -1268,6 +1268,36 @@ def save_plan(store, plan):
     store.set_state("plan", json.dumps(plan, ensure_ascii=False))
 
 
+PLAN_SLOTS = [("13:30", "news"), ("15:30", "jobs"), ("18:00", "tips"), ("20:00", "jobs")]
+
+
+def ensure_plan(store):
+    """Make sure today's four slots exist before anything looks for them.
+
+    News at 13:30, jobs at 15:30, a tip at 18:00 and jobs again at 20:00. The
+    slots were written by hand until now, so a morning that started without
+    them meant a silent channel and nothing to report. Older slots are dropped
+    after three days so the list stays short.
+    """
+    now = datetime.now(ZoneInfo("Africa/Cairo"))
+    today = now.strftime("%Y-%m-%d")
+    keep_from = (now - timedelta(days=3)).strftime("%Y-%m-%d")
+    plan = [e for e in plan_entries(store) if str(e.get("at") or "")[:10] >= keep_from]
+    have = {str(e.get("at") or "")[:16] for e in plan}
+    added = 0
+    for hhmm, kind in PLAN_SLOTS:
+        at = "%sT%s:00+02:00" % (today, hhmm)
+        if at[:16] in have:
+            continue
+        plan.append({"at": at, "kind": kind, "done": False})
+        added += 1
+    if added:
+        plan.sort(key=lambda e: str(e.get("at") or ""))
+        save_plan(store, plan)
+        log("plan: added %d slot(s) for %s" % (added, today))
+    return added
+
+
 def run_plan(bot, store, config):
     """Post anything the owner scheduled for a particular hour.
 
@@ -1458,6 +1488,7 @@ def main():
     flush_parked_subs(store, config)
     publish_welcome_packs(store, config)
     publish_welcome_cards(store, config)
+    ensure_plan(store)
     broadcast(bot, store, config)
     try:
         post_fresh_news(bot, store, config)
