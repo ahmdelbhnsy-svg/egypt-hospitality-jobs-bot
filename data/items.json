@@ -1938,5 +1938,25 @@
   "first_seen": "2026-12-28T22:36:12+00:00",
   "broadcast_at": null,
   "channel_at": null
+ },
+ "e6933e18bfbbeb79046a": {
+  "uid": "e6933e18bfbbeb79046a",
+  "kind": "jobs",
+  "source": "linkedin",
+  "external_id": "4506336113",
+  "title": "Director Of Revenue",
+  "title_ar": null,
+  "title_en": null,
+  "employer": "Accor",
+  "city": "Sharm El Sheikh",
+  "url": "https://eg.linkedin.com/jobs/view/director-of-revenue-m-f-at-accor-4506336113",
+  "posted_at": "2026-12-25",
+  "employment_type": "Full-Time",
+  "summary": null,
+  "source_label": null,
+  "fingerprint": "25a5d51b9f44da2de97c",
+  "first_seen": "2026-12-29T00:06:11+00:00",
+  "broadcast_at": null,
+  "channel_at": null
  }
 }
