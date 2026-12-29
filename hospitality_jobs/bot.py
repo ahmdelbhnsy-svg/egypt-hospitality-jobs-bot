@@ -375,6 +375,29 @@ def publish_welcome_packs(store, config):
         log("welcome pack write failed: %s" % exc)
 
 
+def claim_delivery(config, chat_id, url):
+    """Reserve one link for one chat before sending it.
+
+    The Worker keeps the record and does the insert in one statement, so two
+    paths that both think a role is due cannot both deliver it. A guard that
+    cannot answer lets the message through: a missed job is worse than a repeat.
+    """
+    if not (getattr(config, "worker_url", "") and getattr(config, "worker_secret", "")):
+        return True
+    try:
+        body = json.dumps({"chat_id": str(chat_id), "url": str(url or "")}).encode("utf-8")
+        request = urllib.request.Request(
+            config.worker_url.rstrip("/") + "/claim", data=body, method="POST",
+            headers={"content-type": "application/json",
+                     "x-bot-secret": config.worker_secret,
+                     "User-Agent": "egypt-hospitality-bot/1.0"})
+        with urllib.request.urlopen(request, timeout=8) as response:
+            return bool(json.loads(response.read().decode("utf-8")).get("ok"))
+    except Exception as exc:  # noqa: BLE001 - the guard never blocks a send
+        log("claim failed for %s: %s" % (chat_id, exc))
+        return True
+
+
 def publish_asset(config, key, path):
     """Upload a rendered PNG to the Worker so it can send it by URL."""
     with open(path, "rb") as handle:
@@ -1070,6 +1093,9 @@ def dm_post(bot, store, config, kind, item, uid, renderer, contact):
     sent = 0
     for person in people:
         lang = person.get("lang") or "both"
+        if not claim_delivery(config, person.get("chat_id"), item.get("url")):
+            log("dm %s: %s already had this link" % (kind, person.get("chat_id")))
+            continue
         try:
             text = renderer(item, lang, contact=contact)
             if kind == "jobs":
@@ -1255,6 +1281,9 @@ def broadcast_feed(bot, store, config, kind, limit, renderer):
         for chat_id in chat_ids:
             try:
                 for index, (text, file_id) in enumerate(zip(texts, photos or [None] * len(texts))):
+                    if not claim_delivery(config, chat_id, pending[index].get("url")):
+                        log("%s: %s already had this link" % (kind, chat_id))
+                        continue
                     fits = cards_on and len(text) <= CARD_CAPTION_LIMIT
                     if fits and not file_id:
                         # No channel upload to borrow: make one now, then reuse it.

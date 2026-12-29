@@ -544,6 +544,36 @@ function jobsCaption(rows, lang, keyword) {
   return head + "\n\n" + shown.join("\n\n") + more + "\n\n" + foot;
 }
 
+// One send per person per link. The claim is a single atomic insert, so two
+// runs, two paths, or a retried piece cannot put the same role in the same
+// chat twice. A link older than the window is allowed again.
+let DELIVERIES_READY = false;
+
+async function claimDelivery(env, chatId, url) {
+  const link = String(url || "").trim();
+  if (!link) return true;
+  try {
+    if (!DELIVERIES_READY) {
+      const made = await neonSql(env,
+        "create table if not exists deliveries (chat_id text not null, url text not null, " +
+        "sent_at timestamptz not null default now(), primary key (chat_id, url))");
+      DELIVERIES_READY = Boolean(made);
+      if (!DELIVERIES_READY) return true;
+    }
+    const out = await neonSql(env,
+      "insert into deliveries (chat_id, url) values ($1,$2) " +
+      "on conflict (chat_id, url) do update set sent_at = now() " +
+      "where deliveries.sent_at < now() - interval '14 days' " +
+      "returning chat_id", [String(chatId), link]);
+    return Boolean(out && out.rows && out.rows.length);
+  } catch (e) {
+    // A guard that cannot answer never stops a message: a missed job is worse
+    // than a rare repeat.
+    console.warn("claim failed", chatId, e && e.message);
+    return true;
+  }
+}
+
 // A record that KV refused lives in the repo instead. Until the budget resets,
 // that parked row is the person's real record, so it is read like one.
 async function getParked(env, chatId) {
@@ -778,6 +808,11 @@ async function queueWelcome(env, chatId, sub) {
   };
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const doc = await readWelcome(env);
+    // A pack already on its way is never restarted: two taps on the last step
+    // used to queue it twice, and the second entry began the pack again, so the
+    // first two roles arrived a second time minutes later.
+    const already = (doc.queue || []).some((r) => String(r.chat_id) === String(chatId));
+    if (already) return true;
     doc.queue = (doc.queue || []).filter((r) => String(r.chat_id) !== String(chatId));
     doc.queue.push(entry);
     const put = await writeWelcome(env, doc);
@@ -829,6 +864,11 @@ async function flushWelcome(env) {
     for (const c of claim) {
       try {
         const piece = c.piece || { text: welcomeFallback(c.entry.lang || "both"), key: null };
+        const link = (String(piece.text || "").match(/https?:\/\/[^\s<]+/) || [])[0] || ("uid:" + (piece.uid || ""));
+        if (!(await claimDelivery(env, c.chat_id, link))) {
+          console.log("welcome piece already delivered", c.chat_id, link);
+          continue;
+        }
         if (piece.key) await sendCard(env, c.chat_id, piece.key, piece.text, null);
         else await tg(env, "sendMessage", { chat_id: c.chat_id, text: piece.text, parse_mode: "HTML" });
         sent += 1;
@@ -2030,6 +2070,17 @@ export default {
         neon: neon && neon.rows && neon.rows[0] ? Number(neon.rows[0].n) : null,
         clicks,
       });
+    }
+
+    if (url.pathname === "/claim" && request.method === "POST") {
+      if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
+        return new Response("forbidden", { status: 403 });
+      }
+      const body = await request.json().catch(() => null);
+      if (!body || !body.chat_id || !body.url) {
+        return Response.json({ ok: false, reason: "chat_id and url are both required" }, { status: 400 });
+      }
+      return Response.json({ ok: await claimDelivery(env, body.chat_id, body.url) });
     }
 
     if (url.pathname === "/welcome" && request.method === "POST") {
