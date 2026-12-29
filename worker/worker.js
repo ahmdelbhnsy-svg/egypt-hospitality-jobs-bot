@@ -2056,6 +2056,27 @@ export default {
       const stored = await kvPut(env, key, await request.text());
       return Response.json({ ok: stored, key });
     }
+    if (url.pathname === "/admin/wq") {
+      if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
+        return new Response("forbidden", { status: 403 });
+      }
+      const out = {};
+      const res = await githubFile(env, "GET", null, WELCOME_PATH);
+      out.get_status = res.status;
+      if (res.ok) {
+        const data = await res.json();
+        out.sha = String(data.sha || "").slice(0, 8);
+        const doc = ghDecode(data);
+        out.queue = (doc.queue || []).length;
+        out.pacing = Object.keys(doc.pacing || {}).length;
+        // Read-only: a probe that writes leaves a commit behind on every call.
+        out.chats = (doc.queue || []).map((r) => String(r.chat_id));
+      } else {
+        out.get_body = (await res.text()).slice(0, 400);
+      }
+      return Response.json(out);
+    }
+
     if (url.pathname === "/log") {
       if (request.headers.get("x-bot-secret") !== env.SHARED_SECRET) {
         return new Response("forbidden", { status: 403 });
