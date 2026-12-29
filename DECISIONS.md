@@ -49,3 +49,15 @@ rule from a habit.
   KV namespace binding does not.
 - **`/log` reads only the newest entries.** Reading all of them took 25 seconds
   and burned the KV read budget.
+
+- **Three roles a day on the channel, eight in anyone's DMs.** Everything else
+  stays in the pool and is served by `/jobs` on request. The pick order is a
+  known group first, then the freshest posting, then the one that prints pay.
+- **One delivery per person per link.** Every DM path claims the link first with
+  an atomic insert in Neon (`deliveries`), good for 14 days. Two paths that both
+  think a role is due cannot both deliver it, and a welcome pack that had already
+  gone out can no longer be restarted by a second tap.
+- **A 304 is not a failure.** Feeds answer "nothing new" most runs; that is the
+  normal case and is no longer printed as an error.
+- **`/jobs` serves the pool**: up to six open roles with their links, searchable
+  with `/jobs <word>`, on the carnelian list card, in every subscriber's menu.
