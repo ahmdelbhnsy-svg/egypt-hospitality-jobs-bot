@@ -1916,8 +1916,8 @@
   "source_label": null,
   "fingerprint": "f036829c443d18c52abb",
   "first_seen": "2026-12-28T19:51:15+00:00",
-  "broadcast_at": null,
-  "channel_at": null
+  "broadcast_at": "2026-12-29T06:01:59+00:00",
+  "channel_at": "2026-12-29T06:01:59+00:00"
  },
  "9f851e7ab7472e937601": {
   "uid": "9f851e7ab7472e937601",
@@ -1936,7 +1936,7 @@
   "source_label": null,
   "fingerprint": "b1e1d8a5d373d4f1199c",
   "first_seen": "2026-12-28T22:36:12+00:00",
-  "broadcast_at": null,
+  "broadcast_at": "2026-12-29T06:02:22+00:00",
   "channel_at": null
  },
  "e6933e18bfbbeb79046a": {
