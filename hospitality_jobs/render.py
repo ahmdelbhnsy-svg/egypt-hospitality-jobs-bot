@@ -440,6 +440,7 @@ def card_caption(item, kind="jobs", lang="both", contact=True):
         line = " ".join(((item.get("summary") or "").strip()).split())
         if len(line) > 200:
             line = line[:197].rstrip() + "\u2026"
+        line = escape(line, quote=False)
         blocks = []
         if line:
             blocks.append((line, line))
@@ -457,8 +458,8 @@ def card_caption(item, kind="jobs", lang="both", contact=True):
         en = [l.strip() for l in item.get("lines_en") or [] if l.strip()]
         blocks = []
         for i in range(min(2, max(len(ar), len(en)))):
-            blocks.append(("\u2022 %s" % (ar[i] if i < len(ar) else en[i]),
-                           "\u2022 %s" % (en[i] if i < len(en) else ar[i])))
+            blocks.append(("\u2022 %s" % escape(ar[i] if i < len(ar) else en[i], quote=False),
+                           "\u2022 %s" % escape(en[i] if i < len(en) else ar[i], quote=False)))
         return _blocks_to_text(blocks, lang)
     city = (item.get("city") or "").strip()
     posted_ar = _posted_ar(item.get("posted_at"))
