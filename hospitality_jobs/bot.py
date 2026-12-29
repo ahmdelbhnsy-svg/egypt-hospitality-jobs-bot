@@ -1268,7 +1268,17 @@ def save_plan(store, plan):
     store.set_state("plan", json.dumps(plan, ensure_ascii=False))
 
 
-PLAN_SLOTS = [("13:30", "news"), ("15:30", "jobs"), ("18:00", "tips"), ("20:00", "jobs")]
+# The owner's rule: news goes out the moment it lands, so the afternoon slot
+# carries a role instead of waiting for a story that has already been sent.
+PLAN_SLOTS = [("13:30", "jobs"), ("15:30", "jobs"), ("18:00", "tips"), ("20:00", "jobs")]
+# One poll a week, on Friday, in the evening slot. If four weeks bring no
+# answers, it gets dropped.
+POLL_DAY = 4
+POLL = {
+    "question": "عايز إيه أكتر في القناة؟",
+    "options": ["وظايف أكتر", "نصايح CV والمقابلات", "أخبار السوق", "فعاليات وتدريب"],
+}
+POLL_NOTE = "💬 قولنا في الاستطلاع تحت: عايز إيه أكتر في القناة؟ رأيك هو اللي هيحدد اللي جاي."
 
 
 def ensure_plan(store):
@@ -1289,7 +1299,11 @@ def ensure_plan(store):
         at = "%sT%s:00+02:00" % (today, hhmm)
         if at[:16] in have:
             continue
-        plan.append({"at": at, "kind": kind, "done": False})
+        entry = {"at": at, "kind": kind, "done": False}
+        if hhmm == "20:00" and now.weekday() == POLL_DAY:
+            entry["poll"] = dict(POLL)
+            entry["note"] = POLL_NOTE
+        plan.append(entry)
         added += 1
     if added:
         plan.sort(key=lambda e: str(e.get("at") or ""))
@@ -1328,6 +1342,7 @@ def run_plan(bot, store, config):
             log("plan: %s %s waiting for the channel gap" % (entry.get("at"), entry.get("kind")))
             continue
         kind = entry.get("kind")
+        repost = False
         if config.dry_run or bot is None:
             log("DRY-RUN plan %s %s" % (entry.get("at"), kind))
             entry["done"] = True
@@ -1354,18 +1369,17 @@ def run_plan(bot, store, config):
             pending = [i for i in pending if (i.get("employer") if kind == "jobs" else i.get("source_label"))
                        and i.get("uid") not in used]
             pending.sort(key=lambda i: i.get("posted_at") or "", reverse=True)
+            if not pending and kind == "jobs":
+                # The owner's rule for an empty slot: send the last role the
+                # channel carried rather than let the hour pass in silence.
+                # The channel only - the subscribers already had it once.
+                pending = [store.latest_posted("jobs")]
+                pending = [i for i in pending if i]
+                if pending:
+                    repost = True
+                    log("plan: %s has nothing new, re-sending the last role" % entry.get("at"))
             if not pending:
-                # Nothing new to post: leave the slot open so the first fresh
-                # item lands in it, and say so once instead of marking a post
-                # that never happened as done.
                 log("plan: nothing pending for %s at %s - slot kept open" % (kind, entry.get("at")))
-                if not entry.get("warned") and bot and config.owner:
-                    entry["warned"] = True
-                    try:
-                        bot.send(config.owner,
-                                  "\u26A0\uFE0F %s: مفيش محتوى جديد للسلة دي، فالسلة فضلت مفتوحة ومش هتتعلّم تم." % entry.get("at"))
-                    except Exception as exc:  # noqa: BLE001
-                        log("plan warning failed: %s" % exc)
                 continue
             item = pending[0]
             text = renderer(item, "both", contact=contact)
@@ -1417,10 +1431,13 @@ def run_plan(bot, store, config):
         posted += 1
         log("plan: posted %s for %s (message %s)" % (kind, entry.get("at"), mid))
         # The rule: whatever the channel got, the subscribers get in their DMs.
-        try:
-            dm_post(bot, store, config, out_kind, item, uid, renderer, contact)
-        except Exception as exc:  # a DM failure never unposts the channel
-            log("plan dm: %s" % exc)
+        if repost:
+            log("plan: %s repost stays on the channel" % entry.get("at"))
+        else:
+            try:
+                dm_post(bot, store, config, out_kind, item, uid, renderer, contact)
+            except Exception as exc:  # a DM failure never unposts the channel
+                log("plan dm: %s" % exc)
     save_plan(store, plan)
     return posted
 

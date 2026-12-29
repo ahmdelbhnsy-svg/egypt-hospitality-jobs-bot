@@ -145,6 +145,13 @@ class FileStore:
                 self.items[uid]["channel_at"] = stamp
         self._save("items.json", self.items)
 
+    def latest_posted(self, kind):
+        """The newest item of this kind the channel already carries."""
+        rows = [r for r in self.items.values()
+                if r.get("kind") == kind and r.get("channel_at")]
+        rows.sort(key=lambda r: r.get("channel_at") or "")
+        return rows[-1] if rows else None
+
     def prune(self, days=120):
         """Forget items older than this so the state file stays small."""
         cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
@@ -370,6 +377,17 @@ class PgStore:
             return
         self._execute("UPDATE items SET channel_at = now() WHERE uid = ANY(%s)",
                       (list(uids),))
+
+    def latest_posted(self, kind):
+        rows = self._execute(
+            """SELECT uid, kind, source, external_id, title, title_ar, title_en,
+                      employer, city, url, posted_at, employment_type, summary,
+                      source_label, fingerprint
+               FROM items
+               WHERE kind = %s AND channel_at IS NOT NULL AND active
+               ORDER BY channel_at DESC
+               LIMIT 1""", (kind,), fetch=True) or []
+        return dict(zip(ITEM_FIELDS, rows[0])) if rows else None
 
     # -- subscribers --------------------------------------------------------
     def upsert_subscriber(self, chat_id, username=None, first_name=None):
