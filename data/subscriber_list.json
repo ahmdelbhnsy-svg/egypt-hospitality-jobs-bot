@@ -1,7 +1,20 @@
 {
- "updated_at": "2026-12-29T02:10:30+00:00",
- "count": 34,
+ "updated_at": "2026-12-29T02:15:30+00:00",
+ "count": 35,
  "subscribers": [
+  {
+   "chat_id": "7602219539",
+   "name": "احمد",
+   "username": "",
+   "lang": "ar",
+   "jobs": false,
+   "news": true,
+   "tips": true,
+   "market": true,
+   "joined": "2026-12-29 02:14:53.992+00",
+   "status": "active",
+   "source": "kv"
+  },
   {
    "chat_id": "1174768721",
    "name": "George",
