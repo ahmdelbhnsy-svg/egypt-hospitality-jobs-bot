@@ -894,6 +894,10 @@ async function pacingFor(env, chatIds) {
 // Every message carries the design. Banners are rendered once on the Python
 // side and stored in KV, so the Worker sends them by URL and keeps the text as
 // the caption; the buttons ride under a short banner, never under a tall card.
+// Bumped whenever a banner picture is replaced: Telegram caches a picture by
+// its URL, so a new query string is what makes the new design show up.
+const ASSET_VERSION = "2";
+
 async function sendCard(env, chatId, key, text, markup) {
   const plain = { chat_id: chatId, text, parse_mode: "HTML" };
   if (markup) plain.reply_markup = markup;
@@ -918,7 +922,7 @@ async function sendCard(env, chatId, key, text, markup) {
     try { has = await env.SUBS.get("asset:" + key, { type: "arrayBuffer" }); } catch (e) { has = null; }
     if (!has) return tg(env, "sendMessage", plain);
   }
-  const payload = { chat_id: chatId, photo: fid || (WORKER_ORIGIN + "/asset/" + key) };
+  const payload = { chat_id: chatId, photo: fid || (WORKER_ORIGIN + "/asset/" + key + "?v=" + ASSET_VERSION) };
   if (text && text.length <= 1024) {
     payload.caption = text;
     payload.parse_mode = "HTML";
