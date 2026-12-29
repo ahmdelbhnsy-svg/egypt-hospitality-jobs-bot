@@ -1,11 +1,11 @@
 {
- "at": "2026-12-29T02:21:38+00:00",
+ "at": "2026-12-29T02:36:12+00:00",
  "sources": {
   "accor": {
    "state": "live",
    "found": 16,
    "picked": 0,
-   "seconds": 21
+   "seconds": 18
   },
   "fourseasons": {
    "state": "live",
@@ -17,7 +17,7 @@
    "state": "live",
    "found": 0,
    "picked": 0,
-   "seconds": 12
+   "seconds": 11
   },
   "rotana": {
    "state": "live",
@@ -45,7 +45,7 @@
   },
   "linkedin": {
    "state": "live",
-   "found": 9,
+   "found": 0,
    "picked": 0,
    "seconds": 0
   }
