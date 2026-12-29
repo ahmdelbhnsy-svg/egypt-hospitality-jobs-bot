@@ -1668,12 +1668,24 @@ async function handleUpdate(env, update, ctx) {
   }
 
   if (cmd === "/start") {
+    // A channel post sends people here with ?start=ch, so the press is counted
+    // and the next morning it is a number instead of a guess.
+    const startPayload = String(msg.text || "").split(" ").slice(1).join(" ").trim().slice(0, 32);
     sub = sub || { jobs_on: true, news_on: true };
+    if (startPayload && !sub.source) sub.source = "post";
     if (!sub.subscribed_at) sub.subscribed_at = new Date().toISOString();
     sub.active = true;
     sub.username = msg.chat.username || sub.username;
     sub.first_name = msg.chat.first_name || sub.first_name;
     await putSub(env, chatId, sub);
+    if (startPayload) {
+      const clickKey = "click:" + cairoToday() + ":" + startPayload;
+      const count = (async () => {
+        const n = Number((await env.SUBS.get(clickKey)) || 0) + 1;
+        await kvPut(env, clickKey, String(n), { essential: true });
+      })();
+      if (ctx) ctx.waitUntil(count.catch(() => 0)); else await count.catch(() => 0);
+    }
     if (sub.lang) applyMenuSoon(env, chatId, sub.lang, isAdmin(chatId));
     if (!sub.lang) {
       await sendCard(env, chatId, "banner-choose", TEXT.choose, langKeyboard());
@@ -1946,11 +1958,18 @@ export default {
       const pausedAt = await env.SUBS.get("admin:paused");
       const neon = await neonSql(env, "select count(*) as n from subs");
       const contact = await env.SUBS.get("admin:contact_block");
+      const today = cairoToday();
+      const clicks = {};
+      const clickKeys = await env.SUBS.list({ prefix: "click:" + today + ":", limit: 50 });
+      for (const k of clickKeys.keys) {
+        clicks[k.name.slice(("click:" + today + ":").length)] = Number((await env.SUBS.get(k.name)) || 0);
+      }
       return Response.json({
         paused: Boolean(pausedAt),
         paused_at: pausedAt || null,
         contact_block: contact !== "off",
         neon: neon && neon.rows && neon.rows[0] ? Number(neon.rows[0].n) : null,
+        clicks,
       });
     }
 

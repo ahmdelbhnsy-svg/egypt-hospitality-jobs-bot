@@ -921,9 +921,9 @@ def tip_reserved_slot(store):
 
 BOT_LINE_LONG = ("\n\n\U0001F4E5 \u0627\u0644\u0648\u0638\u0627\u064a\u0641 \u062a\u0648\u0635\u0644\u0643 \u0641\u064a \u0627\u0644\u062e\u0627\u0635 \u2014 \u0627\u0634\u062a\u0631\u0643 \u0641\u064a \u0627\u0644\u0628\u0648\u062a\n"
                 "Jobs straight to your DMs \u2014 join the bot\n"
-                "https://t.me/egypthospitality_bot")
+                "https://t.me/egypthospitality_bot?start=ch")
 BOT_LINE_SHORT = ("\n\n\U0001F4E5 \u0627\u0644\u0648\u0638\u0627\u064a\u0641 \u0641\u064a \u0627\u0644\u062e\u0627\u0635: "
-                  "https://t.me/egypthospitality_bot")
+                  "https://t.me/egypthospitality_bot?start=ch")
 
 
 def with_bot_line(text):

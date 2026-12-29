@@ -184,8 +184,11 @@ def contact_line():
 
 
 BOT_URL = "https://t.me/egypthospitality_bot"
+# Every channel post sends people to the bot with a payload, so a press is a
+# number the next morning instead of a guess.
+BOT_URL_POST = BOT_URL + "?start=ch"
 BOT_BUTTON = {"text": "\U0001F916 \u0627\u0641\u062a\u062d \u0627\u0644\u0628\u0648\u062a / Open the bot",
-              "url": BOT_URL}
+              "url": BOT_URL_POST}
 
 
 def contact_keyboard(bot_button=False):
