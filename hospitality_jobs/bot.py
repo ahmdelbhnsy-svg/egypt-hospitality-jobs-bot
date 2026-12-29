@@ -42,6 +42,10 @@ RAW_BASE = "https://raw.githubusercontent.com/%s/main/" % REPO_SLUG
 # to CHANNEL_DAILY_CAP organic posts plus the four fixed plan slots (13:30 news,
 # 15:30 jobs, 18:00 tips, 20:00 jobs+poll) that ignore that cap. A cap of 9 let
 # a busy day reach the channel and stop at the subscribers.
+# The owner's rule, 29 Dec: three roles a day on the channel, at most eight in
+# anyone's private chat. Everything else stays in the pool and is sent on ask.
+JOBS_CHANNEL_DAILY_CAP = 3
+DM_JOBS_DAILY_CAP = 8
 DM_DAILY_CAP = 13
 DM_GAP_MINUTES = 30
 CHANNEL_DAILY_CAP = 9
@@ -691,12 +695,59 @@ def channel_budget(store):
     return today, max(0, CHANNEL_DAILY_CAP - count), max(0, CHANNEL_BACKLOG_PER_DAY - backlog), gap
 
 
-def dm_budget(store):
+# Who gets picked first when there are more roles than slots: a known group,
+# then the freshest posting, then the one that prints pay.
+KNOWN_BRANDS = (
+    "marriott", "hilton", "accor", "sofitel", "fairmont", "novotel", "movenpick",
+    "m\u00f6venpick", "swissotel", "sheraton", "westin", "waldorf", "st. regis",
+    "st regis", "four seasons", "ihg", "intercontinental", "crowne plaza",
+    "holiday inn", "radisson", "kempinski", "rotana", "rixos", "steigenberger",
+    "jaz", "sunrise", "pickalbatros", "travco", "orascom", "iberotel", "hyatt",
+    "ritz", "conrad", "le m\u00e9ridien", "le meridien",
+)
+PAY_RE = re.compile(r"(راتب|salary|egp|جنيه|\$|usd|per month|شهري|\bpaid\b)", re.I)
+
+
+def role_rank(item):
+    """Known group first, then the newest posting, then one that shows pay."""
+    emp = ((item.get("employer") or "") + " " + (item.get("source_label") or "")).lower()
+    known = 0 if any(b in emp for b in KNOWN_BRANDS) else 1
+    body = (item.get("title") or "") + " " + (item.get("summary") or "")
+    pay = 0 if PAY_RE.search(body) else 1
+    try:
+        ts = -datetime.fromisoformat(item.get("posted_at") or "").timestamp()
+    except (TypeError, ValueError):
+        ts = 0
+    return (known, ts, pay)
+
+
+def jobs_posted_today(store):
+    """How many roles the channel has carried today, from the post log."""
+    try:
+        recent = json.loads(store.get_state("channel_recent") or "[]")
+    except ValueError:
+        recent = []
+    day = datetime.now(ZoneInfo("Africa/Cairo")).strftime("%Y-%m-%d")
+    n = 0
+    for row in recent:
+        if row.get("kind") != "jobs":
+            continue
+        try:
+            when = datetime.fromisoformat(row.get("at") or "").astimezone(ZoneInfo("Africa/Cairo"))
+        except (TypeError, ValueError):
+            continue
+        if when.strftime("%Y-%m-%d") == day:
+            n += 1
+    return n
+
+
+def dm_budget(store, kind=None):
     """Return (today, messages left today, minutes since the last subscriber DM)."""
     today = datetime.now(ZoneInfo("Africa/Cairo")).strftime("%Y-%m-%d")
     count = int(store.get_state("dm_count") or 0)
     if store.get_state("dm_day") != today:
         count = 0
+    cap = DM_JOBS_DAILY_CAP if kind == "jobs" else DM_DAILY_CAP
     gap = 10 ** 6
     last = store.get_state("dm_last_at") or ""
     if last:
@@ -704,7 +755,7 @@ def dm_budget(store):
             gap = (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds() / 60.0
         except ValueError:
             gap = 10 ** 6
-    return today, max(0, DM_DAILY_CAP - count), gap
+    return today, max(0, cap - count), gap
 
 
 def channel_gap_ok(store, minutes):
@@ -996,6 +1047,10 @@ def post_channel(bot, store, config, kind, limit, renderer):
         log("channel: outside posting hours (%02d:00-%02d:00 Cairo)" % (
             CHANNEL_FIRST_HOUR, CHANNEL_LAST_HOUR))
         return 0
+    if kind == "jobs" and jobs_posted_today(store) >= JOBS_CHANNEL_DAILY_CAP:
+        log("channel: %d roles today is the ceiling (%d), the rest stays in the pool" % (
+            JOBS_CHANNEL_DAILY_CAP, jobs_posted_today(store)))
+        return 0
     today, room, backlog_room, gap = channel_budget(store)
     reserve = tip_reserved_slot(store)
     if room - reserve <= 0:
@@ -1089,14 +1144,14 @@ def broadcast_feed(bot, store, config, kind, limit, renderer):
         log("%s: outside sending hours (%02d:00-%02d:00 Cairo)" % (
             kind, CHANNEL_FIRST_HOUR, CHANNEL_LAST_HOUR))
         return 0
-    today, room, gap = dm_budget(store)
+    today, room, gap = dm_budget(store, kind)
     if room <= 0:
-        log("%s: dm daily cap of %d reached" % (kind, DM_DAILY_CAP))
+        log("%s: dm daily cap reached (%s)" % (kind, DM_JOBS_DAILY_CAP if kind == "jobs" else DM_DAILY_CAP))
         return 0
     if gap < DM_GAP_MINUTES:
         return 0
     pending = store.pending(kind, limit=500)
-    pending.sort(key=lambda i: i.get("posted_at") or "", reverse=True)
+    pending.sort(key=role_rank)
     pending = pending[:min(limit, 1)]
     if not pending:
         log("%s: nothing new" % kind)
@@ -1365,10 +1420,25 @@ def run_plan(bot, store, config):
             uid = "tip:%s" % (item.get("id") or index)
         else:
             renderer = render.render_job if kind == "jobs" else render.render_news
-            pending = store.pending_channel(kind, limit=500)
-            pending = [i for i in pending if (i.get("employer") if kind == "jobs" else i.get("source_label"))
-                       and i.get("uid") not in used]
-            pending.sort(key=lambda i: i.get("posted_at") or "", reverse=True)
+            if kind == "jobs" and jobs_posted_today(store) >= JOBS_CHANNEL_DAILY_CAP:
+                log("plan: %s jobs slot skipped, %d roles already on the channel today" % (
+                    entry.get("at"), JOBS_CHANNEL_DAILY_CAP))
+                continue
+            if kind == "market":
+                pending = [i for i in store.pending_channel("news", limit=500)
+                           if MARKET_RE.search((i.get("title") or "") + " " + (i.get("summary") or ""))
+                           and i.get("uid") not in used]
+            else:
+                pending = store.pending_channel(kind, limit=500)
+                pending = [i for i in pending if (i.get("employer") if kind == "jobs" else i.get("source_label"))
+                           and i.get("uid") not in used]
+            pending.sort(key=role_rank)
+            if not pending and kind == "market":
+                pending = [i for i in store.pending_channel("news", limit=500)
+                           if i.get("uid") not in used]
+                pending.sort(key=role_rank)
+                if pending:
+                    log("plan: no market story for %s, sending news instead" % entry.get("at"))
             if not pending and kind == "jobs":
                 # The owner's rule for an empty slot: send the last role the
                 # channel carried rather than let the hour pass in silence.
