@@ -1103,7 +1103,8 @@ def dm_post(bot, store, config, kind, item, uid, renderer, contact):
     sent = 0
     for person in people:
         lang = person.get("lang") or "both"
-        if not claim_delivery(config, person.get("chat_id"), item.get("url")):
+        key = item.get("url") or ("uid:" + str(uid))
+        if not claim_delivery(config, person.get("chat_id"), key):
             log("dm %s: %s already had this link" % (kind, person.get("chat_id")))
             continue
         try:
@@ -1309,7 +1310,9 @@ def broadcast_feed(bot, store, config, kind, limit, renderer):
         for chat_id in chat_ids:
             try:
                 for index, (text, file_id) in enumerate(zip(texts, photos or [None] * len(texts))):
-                    if not claim_delivery(config, chat_id, pending[index].get("url")):
+                    if not claim_delivery(config, chat_id,
+                                          pending[index].get("url")
+                                          or ("uid:" + str(pending[index].get("uid")))):
                         log("%s: %s already had this link" % (kind, chat_id))
                         continue
                     fits = cards_on and len(text) <= CARD_CAPTION_LIMIT
