@@ -1,11 +1,19 @@
 {
+<<<<<<< HEAD
  "at": "2026-12-29T04:21:09+00:00",
+=======
+ "at": "2026-12-29T04:30:20+00:00",
+>>>>>>> 94416d4 (state 2026-12-29T04:30:33Z)
  "sources": {
   "accor": {
    "state": "live",
    "found": 16,
    "picked": 0,
+<<<<<<< HEAD
    "seconds": 18
+=======
+   "seconds": 17
+>>>>>>> 94416d4 (state 2026-12-29T04:30:33Z)
   },
   "fourseasons": {
    "state": "live",
@@ -17,7 +25,7 @@
    "state": "live",
    "found": 0,
    "picked": 0,
-   "seconds": 11
+   "seconds": 12
   },
   "rotana": {
    "state": "live",
