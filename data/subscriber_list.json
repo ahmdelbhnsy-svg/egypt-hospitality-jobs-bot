@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-30T16:10:27+00:00",
+ "updated_at": "2026-12-30T16:15:30+00:00",
  "count": 50,
  "subscribers": [
   {
@@ -292,7 +292,7 @@
    "chat_id": "8769798711",
    "name": "Mohamed",
    "username": "",
-   "lang": "ar",
+   "lang": "both",
    "jobs": true,
    "news": true,
    "tips": true,
