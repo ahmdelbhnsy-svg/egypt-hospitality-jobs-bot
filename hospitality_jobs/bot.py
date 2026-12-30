@@ -1673,6 +1673,18 @@ def run_plan(bot, store, config):
         entry["done"] = True
         entry["message_id"] = mid
         posted += 1
+        # The post log is what the daily role allowance counts, so a planned post
+        # has to land in it too, or the free loop reads zero and posts three more.
+        try:
+            recent = json.loads(store.get_state("channel_recent") or "[]")
+        except ValueError:
+            recent = []
+        recent.append({"msg": int(mid or 0), "uid": uid or "", "kind": out_kind,
+                       "title": (item.get("title") or "")[:120],
+                       "employer": item.get("employer") or item.get("source_label") or "",
+                       "city": item.get("city") or "",
+                       "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+        store.set_state("channel_recent", json.dumps(recent[-60:], ensure_ascii=False))
         log("plan: posted %s for %s (message %s)" % (kind, entry.get("at"), mid))
         # The rule: whatever the channel got, the subscribers get in their DMs.
         if repost:
