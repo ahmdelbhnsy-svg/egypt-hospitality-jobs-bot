@@ -1,5 +1,5 @@
 {
- "at": "2026-12-30T17:41:08+00:00",
+ "at": "2026-12-30T17:56:11+00:00",
  "sources": {
   "accor": {
    "state": "live",
@@ -29,7 +29,7 @@
    "state": "live",
    "found": 68,
    "picked": 0,
-   "seconds": 1
+   "seconds": 0
   },
   "marriott": {
    "state": "live",
