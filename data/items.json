@@ -1476,8 +1476,8 @@
   "source_label": null,
   "fingerprint": "8751b6d17150def2845d",
   "first_seen": "2026-12-28T07:41:09+00:00",
-  "broadcast_at": null,
-  "channel_at": null
+  "broadcast_at": "2026-12-30T07:12:17+00:00",
+  "channel_at": "2026-12-30T07:12:17+00:00"
  },
  "e84e629c43572052646f": {
   "uid": "e84e629c43572052646f",
@@ -2157,6 +2157,26 @@
   "fingerprint": "dfba2a653b43df08abea",
   "first_seen": "2026-12-30T00:11:09+00:00",
   "broadcast_at": "2026-12-30T06:01:28+00:00",
+  "channel_at": null
+ },
+ "0d5dea8e9964a71717ae": {
+  "uid": "0d5dea8e9964a71717ae",
+  "kind": "news",
+  "source": "travelandtourworld",
+  "external_id": "https://www.travelandtourworld.com/news/article/egypt-targets-400000-hotel-rooms-and-20-million-visitors-after-record-2025-tourism-gains/",
+  "title": "Egypt Targets 400,000 Hotel Rooms and 20 Million Visitors After Record 2025 Tourism Gains",
+  "title_ar": "",
+  "title_en": "Egypt Targets 400,000 Hotel Rooms and 20 Million Visitors After Record 2025 Tourism Gains",
+  "employer": null,
+  "city": null,
+  "url": "https://www.travelandtourworld.com/news/article/egypt-targets-400000-hotel-rooms-and-20-million-visitors-after-record-2025-tourism-gains/",
+  "posted_at": "2026-12-30T06:58:56+00:00",
+  "employment_type": null,
+  "summary": "Egypt is expanding fixed and floating hotel capacity across Cairo, Upper Egypt, and the Red Sea coast as international visitor numbers climb toward a government target of 20 million tourists by the…",
+  "source_label": "Travel And Tour World",
+  "fingerprint": "egypt targets 400 000 hotel rooms and 20 million visitors after record 2025 tourism gains",
+  "first_seen": "2026-12-30T07:11:24+00:00",
+  "broadcast_at": "2026-12-30T07:12:45+00:00",
   "channel_at": null
  }
 }
