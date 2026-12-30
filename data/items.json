@@ -2096,8 +2096,8 @@
   "source_label": null,
   "fingerprint": "0160ce2dc6931580995c",
   "first_seen": "2026-12-29T17:26:17+00:00",
-  "broadcast_at": null,
-  "channel_at": null
+  "broadcast_at": "2026-12-30T06:01:09+00:00",
+  "channel_at": "2026-12-30T06:01:09+00:00"
  },
  "374629512aa03442a4b2": {
   "uid": "374629512aa03442a4b2",
@@ -2156,7 +2156,7 @@
   "source_label": null,
   "fingerprint": "dfba2a653b43df08abea",
   "first_seen": "2026-12-30T00:11:09+00:00",
-  "broadcast_at": null,
+  "broadcast_at": "2026-12-30T06:01:28+00:00",
   "channel_at": null
  }
 }
