@@ -1,5 +1,5 @@
 {
- "at": "2026-12-30T00:05:34+00:00",
+ "at": "2026-12-30T00:11:21+00:00",
  "jobs": [
   {
    "uid": "025f86f44aa61abffe7b",
@@ -20,6 +20,16 @@
    "city": "Tanta",
    "url": "https://t.me/tantajobsat/10910",
    "posted_at": "2026-12-29T17:10:38+00:00"
+  },
+  {
+   "uid": "334dece3aea662756c42",
+   "title": "Auditor-Income",
+   "title_ar": "",
+   "title_en": "",
+   "employer": "Sheraton Hotels & Resorts",
+   "city": "Cairo",
+   "url": "https://eg.linkedin.com/jobs/view/auditor-income-at-sheraton-hotels-resorts-4506255850",
+   "posted_at": "2026-12-29"
   },
   {
    "uid": "63410942304539256345",
@@ -109,6 +119,16 @@
    "employer": "Waldorf Astoria Cairo Heliopolis",
    "city": "Cairo",
    "url": "https://efet.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1009/job/236712",
+   "posted_at": "2026-12-28"
+  },
+  {
+   "uid": "ae2743c0d88924aa780f",
+   "title": "Hotel Cleanliness Expert",
+   "title_ar": "",
+   "title_en": "",
+   "employer": "Le Méridien Hotels & Resorts",
+   "city": "Cairo",
+   "url": "https://eg.linkedin.com/jobs/view/hotel-cleanliness-expert-at-le-m%C3%A9ridien-hotels-resorts-4505599401",
    "posted_at": "2026-12-28"
   },
   {
@@ -580,26 +600,6 @@
    "city": "El Qusier",
    "url": "https://careers.accor.com/global/en/job/executive-chef-in-moevenpick-resort-el-quseir-el-qusier-egypt-jid-120204",
    "posted_at": "2026-12-11T14:13:21+00:00"
-  },
-  {
-   "uid": "698cb7e1f9c3ecf0c31d",
-   "title": "IT Coordinator",
-   "title_ar": "",
-   "title_en": "",
-   "employer": "Swissotel Resort El Quseir",
-   "city": "El Qusier",
-   "url": "https://careers.accor.com/global/en/job/it-coordinator-in-swissotel-resort-el-quseir-el-qusier-egypt-jid-120212",
-   "posted_at": "2026-12-11T14:12:45+00:00"
-  },
-  {
-   "uid": "a82bba503ff2f17db32d",
-   "title": "Front Office Manager",
-   "title_ar": "",
-   "title_en": "",
-   "employer": "Swissotel Resort El Quseir",
-   "city": "El Qusier",
-   "url": "https://careers.accor.com/global/en/job/front-office-manager-in-swissotel-resort-el-quseir-el-qusier-egypt-jid-120207",
-   "posted_at": "2026-12-11T14:09:54+00:00"
   }
  ]
 }
