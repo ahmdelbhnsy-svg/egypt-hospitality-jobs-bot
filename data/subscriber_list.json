@@ -1,7 +1,20 @@
 {
- "updated_at": "2026-12-30T02:45:27+00:00",
- "count": 47,
+ "updated_at": "2026-12-30T02:50:30+00:00",
+ "count": 48,
  "subscribers": [
+  {
+   "chat_id": "2094371825",
+   "name": "A",
+   "username": "Aaaaaa8275",
+   "lang": "ar",
+   "jobs": true,
+   "news": false,
+   "tips": false,
+   "market": false,
+   "joined": "2026-12-30 02:48:02.173+00",
+   "status": "active",
+   "source": "kv"
+  },
   {
    "chat_id": "1664126795",
    "name": "Mahmoud Ahmed",
