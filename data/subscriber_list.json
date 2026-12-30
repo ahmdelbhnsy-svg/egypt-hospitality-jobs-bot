@@ -1,7 +1,20 @@
 {
- "updated_at": "2026-12-30T22:25:32+00:00",
- "count": 51,
+ "updated_at": "2026-12-30T22:30:30+00:00",
+ "count": 52,
  "subscribers": [
+  {
+   "chat_id": "1701164189",
+   "name": "ندى",
+   "username": "",
+   "lang": "both",
+   "jobs": true,
+   "news": false,
+   "tips": false,
+   "market": false,
+   "joined": "2026-12-30 22:27:24.182+00",
+   "status": "active",
+   "source": "kv"
+  },
   {
    "chat_id": "1453246427",
    "name": "Italian",
