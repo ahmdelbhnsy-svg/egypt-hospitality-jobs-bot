@@ -2178,5 +2178,25 @@
   "first_seen": "2026-12-30T07:11:24+00:00",
   "broadcast_at": "2026-12-30T07:45:56+00:00",
   "channel_at": "2026-12-30T07:45:50+00:00"
+ },
+ "0ccb77e79a7db5f8e0b9": {
+  "uid": "0ccb77e79a7db5f8e0b9",
+  "kind": "news",
+  "source": "traveldailynews",
+  "external_id": "https://www.traveldailynews.com/sea-travel/cruises/tui-river-cruise-sale-2027/",
+  "title": "TUI River Cruises launches its biggest-ever sale",
+  "title_ar": "",
+  "title_en": "TUI River Cruises launches its biggest-ever sale",
+  "employer": null,
+  "city": null,
+  "url": "https://www.traveldailynews.com/sea-travel/cruises/tui-river-cruise-sale-2027/",
+  "posted_at": "2026-12-30T10:30:10+00:00",
+  "employment_type": null,
+  "summary": "TUI River Cruises has launched its biggest-ever sale, featuring savings, new ships, expanded itineraries and enhanced experiences across European rivers and the Nile. The article TUI River Cruises…",
+  "source_label": "Travel Daily News",
+  "fingerprint": "tui river cruises launches its biggest ever sale",
+  "first_seen": "2026-12-30T10:41:15+00:00",
+  "broadcast_at": "2026-12-30T10:42:06+00:00",
+  "channel_at": "2026-12-30T10:42:06+00:00"
  }
 }
