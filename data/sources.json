@@ -1,5 +1,5 @@
 {
- "at": "2026-12-30T23:41:03+00:00",
+ "at": "2026-12-30T23:56:05+00:00",
  "sources": {
   "accor": {
    "state": "live",
@@ -33,9 +33,9 @@
   },
   "marriott": {
    "state": "live",
-   "found": 0,
+   "found": 1,
    "picked": 0,
-   "seconds": 0
+   "seconds": 2
   },
   "telegram": {
    "state": "live",
