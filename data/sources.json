@@ -1,5 +1,5 @@
 {
- "at": "2026-12-30T03:26:08+00:00",
+ "at": "2026-12-30T03:41:08+00:00",
  "sources": {
   "accor": {
    "state": "live",
@@ -35,7 +35,7 @@
    "state": "live",
    "found": 1,
    "picked": 0,
-   "seconds": 2
+   "seconds": 1
   },
   "telegram": {
    "state": "live",
