@@ -1552,8 +1552,16 @@ def run_plan(bot, store, config):
     now = datetime.now(ZoneInfo("Africa/Cairo"))
     posted = 0
     used = set()
+    today = now.strftime("%Y-%m-%d")
     for entry in plan:
         if entry.get("done"):
+            continue
+        # A slot belongs to its own day. Left open, yesterday's hour fires today
+        # at whatever moment content appears (30 Dec: yesterday's 15:30 market
+        # posted at midday), so anything older than today is dropped.
+        if str(entry.get("at") or "")[:10] != today:
+            log("plan: dropping stale slot %s" % entry.get("at"))
+            entry["done"] = True
             continue
         try:
             due = datetime.fromisoformat(entry["at"])
