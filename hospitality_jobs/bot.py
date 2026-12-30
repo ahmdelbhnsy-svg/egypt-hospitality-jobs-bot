@@ -1152,6 +1152,30 @@ def dm_post(bot, store, config, kind, item, uid, renderer, contact):
     return sent
 
 
+def planned_jobs_slot(store, now=None):
+    """The first planned jobs slot still to run today, or None.
+
+    Roles are paced by the plan: three a day, at the hours the owner set. When
+    the free loop spends the whole allowance in the morning, every slot after
+    that has nothing left to post (30 Dec: three roles by 11:45 and the 13:30
+    slot skipped), so the free loop leaves roles to the plan.
+    """
+    now = now or datetime.now(ZoneInfo("Africa/Cairo"))
+    today = now.strftime("%Y-%m-%d")
+    try:
+        plan = json.loads(store.get_state("plan") or "[]")
+    except ValueError:
+        return None
+    for entry in sorted(plan, key=lambda e: str(e.get("at") or "")):
+        if entry.get("done") or entry.get("kind") != "jobs":
+            continue
+        at = str(entry.get("at") or "")
+        if not at.startswith(today):
+            continue
+        return at[11:16]
+    return None
+
+
 def post_channel(bot, store, config, kind, limit, renderer):
     """Publish one item to the channel, paced and capped for the day."""
     if not config.channel:
@@ -1163,6 +1187,11 @@ def post_channel(bot, store, config, kind, limit, renderer):
         log("channel: outside posting hours (%02d:00-%02d:00 Cairo)" % (
             CHANNEL_FIRST_HOUR, CHANNEL_LAST_HOUR))
         return 0
+    if kind == "jobs":
+        slot = planned_jobs_slot(store)
+        if slot:
+            log("channel: roles wait for the %s slot" % slot)
+            return 0
     if kind == "jobs" and jobs_posted_today(store) >= JOBS_CHANNEL_DAILY_CAP:
         log("channel: %d roles today is the ceiling (%d), the rest stays in the pool" % (
             JOBS_CHANNEL_DAILY_CAP, jobs_posted_today(store)))

@@ -69,3 +69,10 @@ rule from a habit.
   slot found no room. Eleven leaves the plan room without opening the channel to
   a flood.
 
+- **Roles wait for their slots.** The free channel loop used to post roles the
+  moment they were found, which spent the three-a-day allowance by late morning
+  and left every planned jobs slot with nothing to post (30 Dec: three roles by
+  11:45, the 13:30 slot skipped, the same waiting for 15:30 and 20:00). The loop
+  now leaves roles to the plan whenever the day still has a jobs slot ahead, so
+  they arrive at the hours the owner set.
+
