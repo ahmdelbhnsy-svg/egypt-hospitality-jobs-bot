@@ -103,8 +103,10 @@ def linkedin(seen):
     if store.get_state("linkedin_blocked_on") == today:
         # A run that never left the house must not read as "0 new": say why.
         stamp = store.get_state("linkedin_blocked_at") or ""
-        when = stamp[11:16] if len(stamp) >= 16 else "earlier today"
-        linkedin.LAST_NOTE = "skipped: rate limited at %s, off until tomorrow" % when
+        if len(stamp) >= 16:
+            linkedin.LAST_NOTE = "skipped: rate limited at %s, off until tomorrow" % stamp[11:16]
+        else:
+            linkedin.LAST_NOTE = "skipped: rate limited earlier today, off until tomorrow"
         return []
     last = store.get_state("linkedin_last_at") or ""
     if last:
