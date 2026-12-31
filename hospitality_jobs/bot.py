@@ -1622,11 +1622,18 @@ def run_plan(bot, store, config):
             if not pending and kind == "jobs":
                 # The owner's rule for an empty slot: send the last role the
                 # channel carried rather than let the hour pass in silence.
-                # The channel only - the subscribers already had it once.
+                # The channel only - the subscribers already had it once - and
+                # once a day, or three empty slots would repeat the same role
+                # three times (31 Dec: no new roles all morning).
+                if store.get_state("jobs_repost_day") == today:
+                    log("plan: %s has nothing new and the last role already went out today"
+                        % entry.get("at"))
+                    continue
                 pending = [store.latest_posted("jobs")]
                 pending = [i for i in pending if i]
                 if pending:
                     repost = True
+                    store.set_state("jobs_repost_day", today)
                     log("plan: %s has nothing new, re-sending the last role" % entry.get("at"))
             if not pending:
                 log("plan: nothing pending for %s at %s - slot kept open" % (kind, entry.get("at")))
