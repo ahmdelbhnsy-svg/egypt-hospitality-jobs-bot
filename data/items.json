@@ -2238,5 +2238,25 @@
   "first_seen": "2026-12-30T22:41:13+00:00",
   "broadcast_at": "2026-12-31T06:01:49+00:00",
   "channel_at": "2026-12-31T06:01:49+00:00"
+ },
+ "9118f3a210a826de7cec": {
+  "uid": "9118f3a210a826de7cec",
+  "kind": "news",
+  "source": "traveldailynews",
+  "external_id": "https://www.traveldailynews.com/statistics-trends/tourism-in-egypt-revenue-growth-strategy-2027/",
+  "title": "Egypt targets US$40 billion in tourism revenue",
+  "title_ar": "",
+  "title_en": "Egypt targets US$40 billion in tourism revenue",
+  "employer": null,
+  "city": null,
+  "url": "https://www.traveldailynews.com/statistics-trends/tourism-in-egypt-revenue-growth-strategy-2027/",
+  "posted_at": "2026-12-31T06:02:40+00:00",
+  "employment_type": null,
+  "summary": "The government is pursuing ambitious growth targets for tourism in Egypt, focusing on hotel capacity expansion, international destination promotion, enhanced security measures and newly discovered…",
+  "source_label": "Travel Daily News",
+  "fingerprint": "egypt targets us 40 billion in tourism revenue",
+  "first_seen": "2026-12-31T06:11:22+00:00",
+  "broadcast_at": null,
+  "channel_at": null
  }
 }
