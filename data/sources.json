@@ -1,11 +1,11 @@
 {
- "at": "2026-12-31T11:46:02+00:00",
+ "at": "2026-12-31T12:01:16+00:00",
  "sources": {
   "accor": {
    "state": "live",
    "found": 15,
    "picked": 0,
-   "seconds": 16
+   "seconds": 18
   },
   "fourseasons": {
    "state": "live",
@@ -23,7 +23,7 @@
    "state": "live",
    "found": 5,
    "picked": 0,
-   "seconds": 0
+   "seconds": 1
   },
   "sunrise": {
    "state": "live",
@@ -33,8 +33,8 @@
   },
   "marriott": {
    "state": "live",
-   "found": 1,
-   "picked": 0,
+   "found": 2,
+   "picked": 1,
    "seconds": 2
   },
   "telegram": {

@@ -2358,5 +2358,25 @@
   "first_seen": "2026-12-31T10:46:13+00:00",
   "broadcast_at": "2026-12-31T11:31:54+00:00",
   "channel_at": "2026-12-31T11:31:25+00:00"
+ },
+ "c02ae49f7d8f4594bc73": {
+  "uid": "c02ae49f7d8f4594bc73",
+  "kind": "jobs",
+  "source": "marriott",
+  "external_id": "P1-8047653-0",
+  "title": "F&B Service Expert",
+  "title_ar": null,
+  "title_en": null,
+  "employer": "Sheraton Soma Bay Resort",
+  "city": "Hurghada",
+  "url": "https://careers.marriott.com/ar/f-b-service-expert/job/P1-8047653-0",
+  "posted_at": "2026-12-31T11:46:51.326133+00:00",
+  "employment_type": "Full-Time",
+  "summary": null,
+  "source_label": null,
+  "fingerprint": "b4a4e60f17b96ea6ee10",
+  "first_seen": "2026-12-31T12:01:16+00:00",
+  "broadcast_at": null,
+  "channel_at": null
  }
 }
