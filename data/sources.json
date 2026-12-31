@@ -1,5 +1,5 @@
 {
- "at": "2026-12-31T17:16:38+00:00",
+ "at": "2026-12-31T17:31:25+00:00",
  "sources": {
   "accor": {
    "state": "live",
@@ -17,13 +17,13 @@
    "state": "live",
    "found": 0,
    "picked": 0,
-   "seconds": 11
+   "seconds": 12
   },
   "rotana": {
    "state": "live",
    "found": 5,
    "picked": 0,
-   "seconds": 1
+   "seconds": 0
   },
   "sunrise": {
    "state": "live",
