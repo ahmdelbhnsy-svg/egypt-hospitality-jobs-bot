@@ -1,5 +1,5 @@
 {
- "at": "2026-12-31T13:31:10+00:00",
+ "at": "2026-12-31T13:46:07+00:00",
  "sources": {
   "accor": {
    "state": "live",
@@ -17,7 +17,7 @@
    "state": "live",
    "found": 0,
    "picked": 0,
-   "seconds": 13
+   "seconds": 11
   },
   "rotana": {
    "state": "live",
@@ -33,7 +33,7 @@
   },
   "marriott": {
    "state": "live",
-   "found": 1,
+   "found": 0,
    "picked": 0,
    "seconds": 1
   },
