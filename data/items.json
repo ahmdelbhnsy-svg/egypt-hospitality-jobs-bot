@@ -2278,5 +2278,25 @@
   "first_seen": "2026-12-31T08:26:15+00:00",
   "broadcast_at": "2026-12-31T08:27:03+00:00",
   "channel_at": "2026-12-31T08:27:03+00:00"
+ },
+ "7745af2f5e113b9996dd": {
+  "uid": "7745af2f5e113b9996dd",
+  "kind": "news",
+  "source": "travelandtourworld",
+  "external_id": "https://www.travelandtourworld.com/news/article/egypt-plans-tourism-investment-platform-to-guide-hotel-development-amid-5-visitor-growth/",
+  "title": "Egypt Plans Tourism Investment Platform to Guide Hotel Development Amid 5% Visitor Growth",
+  "title_ar": "",
+  "title_en": "Egypt Plans Tourism Investment Platform to Guide Hotel Development Amid 5% Visitor Growth",
+  "employer": null,
+  "city": null,
+  "url": "https://www.travelandtourworld.com/news/article/egypt-plans-tourism-investment-platform-to-guide-hotel-development-amid-5-visitor-growth/",
+  "posted_at": "2026-12-31T09:24:03+00:00",
+  "employment_type": null,
+  "summary": "Egypt is developing a tourism investment platform aimed at simplifying licensing procedures and directing hotel and resort projects toward destinations matching demand across international visitor…",
+  "source_label": "Travel And Tour World",
+  "fingerprint": "egypt plans tourism investment platform to guide hotel development amid 5 visitor growth",
+  "first_seen": "2026-12-31T09:41:28+00:00",
+  "broadcast_at": "2026-12-31T09:41:57+00:00",
+  "channel_at": "2026-12-31T09:41:57+00:00"
  }
 }
