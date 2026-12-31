@@ -95,10 +95,15 @@ def linkedin(seen):
     from . import sources  # imported here: sources imports this module
 
     store = getattr(sources, "STORE", None)
+    linkedin.LAST_NOTE = ""
     if store is None:
+        linkedin.LAST_NOTE = "no store"
         return []
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     if store.get_state("linkedin_blocked_on") == today:
+        # A run that never left the house must not read as "0 new": say why.
+        linkedin.LAST_NOTE = "skipped: rate limited at %s, off until tomorrow" % (
+            (store.get_state("linkedin_blocked_at") or "earlier today")[11:16] or "earlier")
         return []
     last = store.get_state("linkedin_last_at") or ""
     if last:
@@ -106,6 +111,7 @@ def linkedin(seen):
             gap = (datetime.now(timezone.utc)
                    - datetime.fromisoformat(last)).total_seconds() / 60.0
             if gap < INTERVAL_MINUTES:
+                linkedin.LAST_NOTE = "skipped: next search in %d min" % (INTERVAL_MINUTES - gap)
                 return []
         except ValueError:
             pass
@@ -122,9 +128,15 @@ def linkedin(seen):
         if status in (429, 999):
             # Back off for the rest of the day rather than push harder.
             store.set_state("linkedin_blocked_on", today)
+            store.set_state("linkedin_blocked_at",
+                            datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            linkedin.LAST_NOTE = "HTTP %s for keyword %s, off until tomorrow" % (status, keyword)
             break
         if status != 200 or not body:
+            linkedin.LAST_NOTE = "HTTP %s for keyword %s" % (status or "no answer", keyword)
             break
+        linkedin.LAST_NOTE = "HTTP %s, %d cards for keyword %s" % (
+            status, len(_cards(body)), keyword)
         for job in _cards(body):
             from . import sources as src
             if src.make_uid("linkedin", job.external_id) in seen:

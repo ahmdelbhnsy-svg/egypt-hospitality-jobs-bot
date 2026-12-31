@@ -659,7 +659,11 @@ def crawl_jobs(store):
             picked += 1
         source_report[name] = {"state": "live", "found": len(found), "picked": picked,
                                "seconds": round(time.time() - started)}
-        log("source %s: %d new (%.0fs)" % (name, picked, time.time() - started))
+        note = getattr(collector, "LAST_NOTE", "") or ""
+        if note:
+            log("source %s: %d new (%.0fs) - %s" % (name, picked, time.time() - started, note))
+        else:
+            log("source %s: %d new (%.0fs)" % (name, picked, time.time() - started))
     try:
         path = os.path.join(os.environ.get("LOCAL_STORE_DIR", "data"), "sources.json")
         with open(path, "w") as handle:
