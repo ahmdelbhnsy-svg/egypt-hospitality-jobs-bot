@@ -102,8 +102,9 @@ def linkedin(seen):
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     if store.get_state("linkedin_blocked_on") == today:
         # A run that never left the house must not read as "0 new": say why.
-        linkedin.LAST_NOTE = "skipped: rate limited at %s, off until tomorrow" % (
-            (store.get_state("linkedin_blocked_at") or "earlier today")[11:16] or "earlier")
+        stamp = store.get_state("linkedin_blocked_at") or ""
+        when = stamp[11:16] if len(stamp) >= 16 else "earlier today"
+        linkedin.LAST_NOTE = "skipped: rate limited at %s, off until tomorrow" % when
         return []
     last = store.get_state("linkedin_last_at") or ""
     if last:
