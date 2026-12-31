@@ -1,6 +1,36 @@
 {
- "at": "2026-12-31T10:40:33+00:00",
+ "at": "2026-12-31T10:46:33+00:00",
  "jobs": [
+  {
+   "uid": "3e7f9f765c9f53735500",
+   "title": "Chef De Partie / Garde Manager - Sofitel Cairo Downtown Nile",
+   "title_ar": "",
+   "title_en": "",
+   "employer": "Sofitel Cairo Downtown Nile",
+   "city": "Cairo",
+   "url": "https://careers.accor.com/global/en/job/chef-de-partie-garde-manager-sofitel-cairo-downtown-nile-in-sofitel-cairo-downtown-nile-cairo-egypt-jid-122001",
+   "posted_at": "2026-12-30T09:01:33+00:00"
+  },
+  {
+   "uid": "743200e72fb1769b4d3c",
+   "title": "Baladi Bread Commis Chef - Sofitel Cairo Downtown Nile",
+   "title_ar": "",
+   "title_en": "",
+   "employer": "Sofitel Cairo Downtown Nile",
+   "city": "Cairo",
+   "url": "https://careers.accor.com/global/en/job/baladi-bread-commis-chef-sofitel-cairo-downtown-nile-in-sofitel-cairo-downtown-nile-cairo-egypt-jid-121999",
+   "posted_at": "2026-12-30T08:45:00+00:00"
+  },
+  {
+   "uid": "c0387a788da785e05ccd",
+   "title": "Sous Chef - Sofitel Cairo Downtown Nile",
+   "title_ar": "",
+   "title_en": "",
+   "employer": "Sofitel Cairo Downtown Nile",
+   "city": "Cairo",
+   "url": "https://careers.accor.com/global/en/job/sous-chef-sofitel-cairo-downtown-nile-in-sofitel-cairo-downtown-nile-cairo-egypt-jid-121998",
+   "posted_at": "2026-12-30T08:31:46+00:00"
+  },
   {
    "uid": "025f86f44aa61abffe7b",
    "title": "شاب عضو فريق في مطعم ف طنطا يكون علي درايه ب شغل الكاشير",
@@ -570,36 +600,6 @@
    "city": "Sharm",
    "url": "https://careers.accor.com/global/en/job/director-of-p-and-c-in-moevenpick-sharm-el-sheikh-sharm-egypt-jid-120746",
    "posted_at": "2026-12-15T08:08:05+00:00"
-  },
-  {
-   "uid": "4354141b821edd6744b9",
-   "title": "Engineering Administrator",
-   "title_ar": "",
-   "title_en": "",
-   "employer": "Mövenpick El Sokhna",
-   "city": "Ain Sokhna",
-   "url": "https://careers.accor.com/global/en/job/engineering-administrator-in-moevenpick-el-sokhna-ain-sokhna-egypt-jid-120562",
-   "posted_at": "2026-12-12T13:51:34+00:00"
-  },
-  {
-   "uid": "cedee63b96f2df689b4f",
-   "title": "Assistant Front Office Manager",
-   "title_ar": "",
-   "title_en": "",
-   "employer": "Swissotel Resort El Quseir",
-   "city": "El Qusier",
-   "url": "https://careers.accor.com/global/en/job/assistant-front-office-manager-in-swissotel-resort-el-quseir-el-qusier-egypt-jid-114377",
-   "posted_at": "2026-12-11T14:13:56+00:00"
-  },
-  {
-   "uid": "a033673fec72daf69ca1",
-   "title": "Executive Chef",
-   "title_ar": "",
-   "title_en": "",
-   "employer": "Mövenpick Resort El Quseir",
-   "city": "El Qusier",
-   "url": "https://careers.accor.com/global/en/job/executive-chef-in-moevenpick-resort-el-quseir-el-qusier-egypt-jid-120204",
-   "posted_at": "2026-12-11T14:13:21+00:00"
   }
  ]
 }
