@@ -1587,6 +1587,13 @@ def run_plan(bot, store, config):
             continue
         contact = store.get_state("contact_block") != "off"
         markup = render.contact_keyboard(bot_button=True) if contact else None
+        if kind == "tips" and store.get_state("tip_day") == today:
+            # The pacer's own tip post runs on the same daily rule; on 31 Dec it
+            # sent the 18:00 tip at 18:01 and the slot then tried to send a second
+            # one 30 minutes later. One tip a day, whichever path gets there first.
+            log("plan: %s tips slot skipped, today's tip already went out" % entry.get("at"))
+            entry["done"] = True
+            continue
         if kind == "tips":
             path = os.path.join(getattr(store, "path", "data"), "content_bank.json")
             try:
