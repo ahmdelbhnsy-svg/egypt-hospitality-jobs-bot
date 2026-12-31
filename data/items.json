@@ -1516,7 +1516,7 @@
   "source_label": null,
   "fingerprint": "f50fd3e41f5b41258a0e",
   "first_seen": "2026-12-28T07:41:09+00:00",
-  "broadcast_at": null,
+  "broadcast_at": "2026-12-31T06:36:00+00:00",
   "channel_at": null
  },
  "f9ba802e7b9ae6750bf3": {
@@ -2256,7 +2256,7 @@
   "source_label": "Travel Daily News",
   "fingerprint": "egypt targets us 40 billion in tourism revenue",
   "first_seen": "2026-12-31T06:11:22+00:00",
-  "broadcast_at": null,
-  "channel_at": null
+  "broadcast_at": "2026-12-31T06:36:18+00:00",
+  "channel_at": "2026-12-31T06:36:18+00:00"
  }
 }
