@@ -1,5 +1,5 @@
 {
- "at": "2027-01-01T16:01:06+00:00",
+ "at": "2027-01-01T16:16:05+00:00",
  "sources": {
   "accor": {
    "state": "live",
@@ -26,7 +26,7 @@
    "state": "live",
    "found": 5,
    "picked": 0,
-   "seconds": 1,
+   "seconds": 0,
    "note": "none new of 5 listed"
   },
   "sunrise": {
@@ -47,7 +47,7 @@
    "state": "live",
    "found": 8,
    "picked": 0,
-   "seconds": 5,
+   "seconds": 8,
    "note": "none new of 8 listed"
   },
   "linkedin": {
