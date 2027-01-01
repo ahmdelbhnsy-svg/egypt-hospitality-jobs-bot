@@ -1,6 +1,16 @@
 {
- "at": "2027-01-01T16:16:13+00:00",
+ "at": "2027-01-01T16:20:37+00:00",
  "jobs": [
+  {
+   "uid": "cafe2f521d6e44a93284",
+   "title": "Multiple Departments - Marassi",
+   "title_ar": "توظيف بعدة أقسام — مراسي",
+   "title_en": "",
+   "employer": "Emaar Hospitality Group",
+   "city": "El Alamein",
+   "url": "",
+   "posted_at": "2027-01-01T16:15:00+00:00"
+  },
   {
    "uid": "ee78153fd9b028f67bde",
    "title": "Chef de Partie",
@@ -202,6 +212,16 @@
    "posted_at": "2026-12-27T11:42:27.264268+00:00"
   },
   {
+   "uid": "08366051a58d0b07d71f",
+   "title": "Director of Revenue Management - Egyptian Only",
+   "title_ar": "",
+   "title_en": "",
+   "employer": "Kempinski Hotels",
+   "city": "Cairo",
+   "url": "https://eg.linkedin.com/jobs/view/director-of-revenue-management-egyptian-only-at-kempinski-hotels-4505520154",
+   "posted_at": "2026-12-27"
+  },
+  {
    "uid": "2df5226b34e97256c49f",
    "title": "On Site Lead (Project Manager)",
    "title_ar": "",
@@ -229,16 +249,6 @@
    "employer": "Hilton Cairo Heliopolis",
    "city": "Cairo",
    "url": "https://efet.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1009/job/231821",
-   "posted_at": "2026-12-27"
-  },
-  {
-   "uid": "08366051a58d0b07d71f",
-   "title": "Director of Revenue Management - Egyptian Only",
-   "title_ar": "",
-   "title_en": "",
-   "employer": "Kempinski Hotels",
-   "city": "Cairo",
-   "url": "https://eg.linkedin.com/jobs/view/director-of-revenue-management-egyptian-only-at-kempinski-hotels-4505520154",
    "posted_at": "2026-12-27"
   },
   {
@@ -272,6 +282,16 @@
    "posted_at": "2026-12-26T14:52:33+00:00"
   },
   {
+   "uid": "0020f26251c6951c107c",
+   "title": "Director of IT",
+   "title_ar": "",
+   "title_en": "",
+   "employer": "Mandarin Oriental",
+   "city": "Cairo",
+   "url": "https://eg.linkedin.com/jobs/view/director-of-it-at-mandarin-oriental-4465016344",
+   "posted_at": "2026-12-26"
+  },
+  {
    "uid": "22f4fd12919019e104a2",
    "title": "Director of Finance",
    "title_ar": "",
@@ -289,16 +309,6 @@
    "employer": "Four Seasons Hotel Luxor",
    "city": "Luxor",
    "url": "https://careers.fourseasons.com/us/en/job/REQ10397372/Director-of-Engineering-Four-Seasons-Hotel-Luxor-Egypt",
-   "posted_at": "2026-12-26"
-  },
-  {
-   "uid": "0020f26251c6951c107c",
-   "title": "Director of IT",
-   "title_ar": "",
-   "title_en": "",
-   "employer": "Mandarin Oriental",
-   "city": "Cairo",
-   "url": "https://eg.linkedin.com/jobs/view/director-of-it-at-mandarin-oriental-4465016344",
    "posted_at": "2026-12-26"
   },
   {
@@ -432,16 +442,6 @@
    "posted_at": "2026-12-23T16:05:16+00:00"
   },
   {
-   "uid": "d2bd07e01cad75187771",
-   "title": "Income Auditor Supervisor",
-   "title_ar": "",
-   "title_en": "",
-   "employer": "Sheraton Hotels & Resorts",
-   "city": "Cairo",
-   "url": "https://eg.linkedin.com/jobs/view/income-auditor-supervisor-at-sheraton-hotels-resorts-4504916108",
-   "posted_at": "2026-12-23"
-  },
-  {
    "uid": "ce643cb3078d65ba09c2",
    "title": "Database Administrator (DBA)",
    "title_ar": "",
@@ -449,6 +449,16 @@
    "employer": "Spinneys Egypt",
    "city": "Cairo",
    "url": "https://eg.linkedin.com/jobs/view/database-administrator-dba-at-spinneys-egypt-4504913759",
+   "posted_at": "2026-12-23"
+  },
+  {
+   "uid": "d2bd07e01cad75187771",
+   "title": "Income Auditor Supervisor",
+   "title_ar": "",
+   "title_en": "",
+   "employer": "Sheraton Hotels & Resorts",
+   "city": "Cairo",
+   "url": "https://eg.linkedin.com/jobs/view/income-auditor-supervisor-at-sheraton-hotels-resorts-4504916108",
    "posted_at": "2026-12-23"
   },
   {
@@ -590,16 +600,6 @@
    "city": "Giza",
    "url": "https://careers.sunrise-resorts.com/jobs/6b22a0aca6875191fbdf42b5",
    "posted_at": "2026-12-16T00:00:00+00:00"
-  },
-  {
-   "uid": "377610cd76069a7b94dd",
-   "title": "Storekeeper",
-   "title_ar": "",
-   "title_en": "",
-   "employer": "The Westin Cairo Golf Resort & Spa Katameya Dunes",
-   "city": "Cairo",
-   "url": "https://careers.marriott.com/storekeeper/job/P1-7653296-0",
-   "posted_at": "2026-12-15T11:49:39.251536+00:00"
   }
  ]
 }
