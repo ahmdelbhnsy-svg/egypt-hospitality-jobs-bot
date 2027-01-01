@@ -1591,7 +1591,10 @@ def run_plan(bot, store, config):
             due = due.replace(tzinfo=ZoneInfo("Africa/Cairo"))
         if now < due:
             continue
-        if not channel_gap_ok(store, CHANNEL_NEW_GAP_MINUTES):
+        # The gap is the owner's rule for the channel, but the owner can ask for
+        # a particular post now (1 Jan: the Emaar hiring post); that slot says so
+        # with no_gap and goes out at once.
+        if not entry.get("no_gap") and not channel_gap_ok(store, CHANNEL_NEW_GAP_MINUTES):
             log("plan: %s %s waiting for the channel gap" % (entry.get("at"), entry.get("kind")))
             continue
         kind = entry.get("kind")
