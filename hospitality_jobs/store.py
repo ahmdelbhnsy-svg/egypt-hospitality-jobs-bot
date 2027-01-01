@@ -171,6 +171,21 @@ class FileStore:
                     return True
         return False
 
+    def url_channel_posted(self, url):
+        """True when the channel itself carried this link before.
+
+        A role can reach subscribers by DM long before the channel has a slot
+        for it, and the "still open" line belongs only to a role the channel
+        already showed (1 Jan: the 13:30 post called a first-time role "still
+        open" because its DM had gone out days earlier).
+        """
+        if not url:
+            return False
+        for r in self.items.values():
+            if (r.get("url") or "") == url and r.get("channel_at"):
+                return True
+        return False
+
     def url_last_posted(self, url):
         """When this link last went out, if it ever did."""
         best = ""
@@ -438,6 +453,14 @@ class PgStore:
                  AND (channel_at >= now() - interval '%s days'
                       OR broadcast_at >= now() - interval '%s days')
                LIMIT 1""", (url, days, days), fetch=True) or []
+        return bool(rows)
+
+    def url_channel_posted(self, url):
+        if not url:
+            return False
+        rows = self._execute(
+            "SELECT 1 FROM items WHERE url = %s AND channel_at IS NOT NULL LIMIT 1",
+            (url,), fetch=True) or []
         return bool(rows)
 
     def url_last_posted(self, url):
