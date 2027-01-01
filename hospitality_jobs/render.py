@@ -325,6 +325,11 @@ def render_job(job, lang="both", contact=True):
         blocks += [(None, None),
                    ("\U0001F3F7\ufe0f %s" % (depts_ar or depts_en),
                     "\U0001F3F7\ufe0f %s" % (depts_en or depts_ar))]
+    note_ar = (job.get("note_ar") or "").strip()
+    note_en = (job.get("note_en") or "").strip()
+    if note_ar or note_en:
+        blocks += [(None, None), (escape(note_ar or note_en, quote=False),
+                                  escape(note_en or note_ar, quote=False))]
     blocks += [
         (None, None),
         (apply_ar, apply_en),
@@ -493,6 +498,12 @@ def card_caption(item, kind="jobs", lang="both", contact=True):
         blocks.append((None, None))
         blocks.append(("\U0001F3F7\ufe0f %s" % (depts_ar or depts_en),
                        "\U0001F3F7\ufe0f %s" % (depts_en or depts_ar)))
+    note_ar = (item.get("note_ar") or "").strip()
+    note_en = (item.get("note_en") or "").strip()
+    if note_ar or note_en:
+        blocks.append((None, None))
+        blocks.append((escape(note_ar or note_en, quote=False),
+                       escape(note_en or note_ar, quote=False)))
     email = (item.get("apply_email") or "").strip()
     if email:
         subject = (item.get("apply_subject") or "").strip()
