@@ -8,6 +8,7 @@ import json
 import re
 
 from .http import FetchError, NotModified, fetch
+from .http import explain
 from .models import Job
 
 # ---------------------------------------------------------------- helpers ---
@@ -103,10 +104,12 @@ def split_title(raw_title):
 ACCOR_SITEMAP = "https://careers.accor.com/vacanciessitemap.xml"
 
 
+@explain
 def accor(seen):
     try:
         xml = fetch(ACCOR_SITEMAP, timeout=60)
     except NotModified:
+        accor.LAST_NOTE = "not modified since the last crawl"
         return []
     jobs = []
     for loc in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", xml):
@@ -151,14 +154,17 @@ FS_SITEMAPS = [
 ]
 
 
+@explain
 def fourseasons(seen):
     jobs = []
     for sitemap in FS_SITEMAPS:
         try:
             xml = fetch(sitemap, timeout=45)
         except NotModified:
+            fourseasons.LAST_NOTE = "not modified since the last crawl"
             continue
-        except FetchError:
+        except FetchError as exc:
+            fourseasons.LAST_NOTE = "fetch failed: %s" % str(exc)[:100]
             continue
         for loc in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", xml):
             if "egypt" not in loc.lower():
@@ -211,6 +217,7 @@ HILTON_CITIES = ["Cairo", "Giza", "Sharm El Sheikh", "Hurghada", "Alexandria",
                  "Taba", "Dahab"]
 
 
+@explain
 def hilton(seen):
     jobs = []
     seen_ids = set()
@@ -221,7 +228,11 @@ def hilton(seen):
         try:
             data = json.loads(fetch(url, timeout=40,
                                     headers={"Accept": "application/json"}))
-        except (FetchError, ValueError):
+        except NotModified:
+            hilton.LAST_NOTE = "not modified since the last crawl"
+            continue
+        except (FetchError, ValueError) as exc:
+            hilton.LAST_NOTE = "fetch failed: %s" % str(exc)[:100]
             continue
         for item in data.get("items") or []:
             for req in item.get("requisitionList") or []:

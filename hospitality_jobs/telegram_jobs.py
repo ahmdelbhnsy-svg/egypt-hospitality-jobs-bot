@@ -14,6 +14,7 @@ import re
 from datetime import datetime, timezone
 
 from .http import FetchError, NotModified, fetch
+from .http import explain
 from .models import Job
 
 
@@ -141,7 +142,11 @@ def channel_jobs(channel, channel_title, seen):
     url = "https://t.me/s/" + channel
     try:
         page = fetch(url, timeout=45, headers={"User-Agent": "egypt-hospitality-bot/1.0"})
-    except (FetchError, NotModified):
+    except NotModified:
+        telegram.LAST_NOTE = "not modified since the last crawl"
+        return []
+    except FetchError as exc:
+        telegram.LAST_NOTE = "fetch failed: %s" % str(exc)[:100]
         return []
     jobs = []
     for post_id, block in _POST.findall(page):
@@ -184,6 +189,7 @@ def channel_jobs(channel, channel_title, seen):
     return jobs
 
 
+@explain
 def telegram(seen):
     jobs = []
     for channel, title in CHANNELS:

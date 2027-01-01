@@ -657,9 +657,9 @@ def crawl_jobs(store):
             row["kind"] = "jobs"
             fresh.append(row)
             picked += 1
-        source_report[name] = {"state": "live", "found": len(found), "picked": picked,
-                               "seconds": round(time.time() - started)}
         note = getattr(collector, "LAST_NOTE", "") or ""
+        source_report[name] = {"state": "live", "found": len(found), "picked": picked,
+                               "seconds": round(time.time() - started), "note": note[:120]}
         if note:
             log("source %s: %d new (%.0fs) - %s" % (name, picked, time.time() - started, note))
         else:

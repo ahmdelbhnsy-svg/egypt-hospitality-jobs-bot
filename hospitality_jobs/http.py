@@ -5,6 +5,7 @@ a small delay between calls to the same host, conditional requests so an
 unchanged feed costs a 304 instead of a megabyte, Retry-After honoured, and
 exponential backoff with jitter on errors.
 """
+import functools
 import gzip
 import json
 import random
@@ -34,6 +35,31 @@ class FetchError(Exception):
 
 class NotModified(Exception):
     """The server says our cached copy is still current."""
+
+
+def explain(fn):
+    """Give a source a one-line reason when it comes back with nothing.
+
+    The crawler prints LAST_NOTE next to "0 new". Without it a 304 and a dead
+    endpoint read the same in the log (31 Dec: every LinkedIn line said
+    "0 new (0s)" and the real cause - HTTP 429 - was invisible).
+    """
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        wrapper.LAST_NOTE = ""
+        try:
+            out = fn(*args, **kwargs)
+        except NotModified:
+            wrapper.LAST_NOTE = "not modified since the last crawl"
+            return []
+        except FetchError as exc:
+            wrapper.LAST_NOTE = "fetch failed: %s" % str(exc)[:100]
+            return []
+        if not out and not wrapper.LAST_NOTE:
+            wrapper.LAST_NOTE = "fetched, nothing new for Egypt"
+        return out
+    wrapper.LAST_NOTE = ""
+    return wrapper
 
 
 def configure_etags(cache):

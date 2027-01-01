@@ -9,7 +9,8 @@ import json
 import re
 from datetime import datetime, timezone
 
-from .http import FetchError, NotModified, fetch
+from .http import FetchError, NotModified, fetch  # noqa: E402
+from .http import explain
 from .models import Job
 
 UA = {"User-Agent": "Mozilla/5.0 (compatible; EgyptHospitalityJobsBot/1.1)"}
@@ -34,10 +35,15 @@ ROTANA_URL = ("https://apply.workable.com/api/v1/widget/accounts/"
               "rotana-hotels?details=true")
 
 
+@explain
 def rotana(seen):
     try:
         payload = json.loads(fetch(ROTANA_URL, timeout=45, headers=UA))
-    except (FetchError, NotModified, ValueError):
+    except NotModified:
+        rotana.LAST_NOTE = "not modified since the last crawl"
+        return []
+    except (FetchError, ValueError) as exc:
+        rotana.LAST_NOTE = "fetch failed: %s" % str(exc)[:100]
         return []
     jobs = []
     for item in payload.get("jobs") or []:
@@ -78,10 +84,15 @@ def _clean(raw):
     return html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", raw or ""))).strip()
 
 
+@explain
 def sunrise(seen):
     try:
         page = fetch(SUNRISE_URL, timeout=45, headers=UA)
-    except (FetchError, NotModified):
+    except NotModified:
+        sunrise.LAST_NOTE = "not modified since the last crawl"
+        return []
+    except FetchError as exc:
+        sunrise.LAST_NOTE = "fetch failed: %s" % str(exc)[:100]
         return []
     jobs = []
     for href, block in _CARD.findall(page):
@@ -148,10 +159,15 @@ def _detail(url):
     return posted, (kind.group(1).title().replace("_", "-") if kind else None)
 
 
+@explain
 def marriott(seen):
     try:
         page = fetch(MARRIOTT_URL, timeout=45, headers=UA)
-    except (FetchError, NotModified):
+    except NotModified:
+        marriott.LAST_NOTE = "not modified since the last crawl"
+        return []
+    except FetchError as exc:
+        marriott.LAST_NOTE = "fetch failed: %s" % str(exc)[:100]
         return []
     jobs = []
     detail_calls = 0
