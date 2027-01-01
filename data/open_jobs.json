@@ -1,5 +1,5 @@
 {
- "at": "2027-01-01T19:40:27+00:00",
+ "at": "2027-01-01T19:46:19+00:00",
  "jobs": [
   {
    "uid": "cafe2f521d6e44a93284",
@@ -70,6 +70,26 @@
    "city": "Cairo",
    "url": "https://careers.accor.com/global/en/job/sous-chef-sofitel-cairo-downtown-nile-in-sofitel-cairo-downtown-nile-cairo-egypt-jid-121998",
    "posted_at": "2026-12-30T08:31:46+00:00"
+  },
+  {
+   "uid": "97e75034736501aa9ad8",
+   "title": "Reservations Agent",
+   "title_ar": "",
+   "title_en": "",
+   "employer": "Sheraton Cairo Hotel & Casino",
+   "city": "Cairo",
+   "url": "https://careers.marriott.com/reservations-agent/job/P1-8037810-0",
+   "posted_at": "2026-12-29T19:42:45.975434+00:00"
+  },
+  {
+   "uid": "fefb939ad97a44ff442a",
+   "title": "Officer-Loss Prevention",
+   "title_ar": "",
+   "title_en": "",
+   "employer": "Sheraton Cairo Hotel & Casino",
+   "city": "Cairo",
+   "url": "https://careers.marriott.com/officer-loss-prevention/job/P1-8037844-0",
+   "posted_at": "2026-12-29T19:42:45.653958+00:00"
   },
   {
    "uid": "025f86f44aa61abffe7b",
@@ -580,26 +600,6 @@
    "city": "Cairo",
    "url": "https://careers.marriott.com/1st-commis/job/P1-7961199-0",
    "posted_at": "2026-12-16T15:46:00.246809+00:00"
-  },
-  {
-   "uid": "8cbb5a4fdf277ea4330f",
-   "title": "Demi Chef de Partie",
-   "title_ar": "",
-   "title_en": "",
-   "employer": "The Westin Cairo Golf Resort & Spa Katameya Dunes",
-   "city": "Cairo",
-   "url": "https://careers.marriott.com/demi-chef-de-partie/job/P1-7961289-0",
-   "posted_at": "2026-12-16T15:46:00.201512+00:00"
-  },
-  {
-   "uid": "f9ba802e7b9ae6750bf3",
-   "title": "Senior Brand Manager",
-   "title_ar": "",
-   "title_en": "",
-   "employer": "SUNRISE Resorts & Cruises",
-   "city": "Giza",
-   "url": "https://careers.sunrise-resorts.com/jobs/6b22a0aca6875191fbdf42b5",
-   "posted_at": "2026-12-16T00:00:00+00:00"
   }
  ]
 }
