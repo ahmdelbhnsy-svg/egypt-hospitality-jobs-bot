@@ -1,7 +1,20 @@
 {
- "updated_at": "2027-01-01T20:45:28+00:00",
- "count": 55,
+ "updated_at": "2027-01-01T20:50:27+00:00",
+ "count": 56,
  "subscribers": [
+  {
+   "chat_id": "1570606073",
+   "name": "مصطفى",
+   "username": "",
+   "lang": "ar",
+   "jobs": true,
+   "news": true,
+   "tips": true,
+   "market": true,
+   "joined": "2027-01-01 20:46:54.156+00",
+   "status": "active",
+   "source": "kv"
+  },
   {
    "chat_id": "6132520695",
    "name": "215882",
