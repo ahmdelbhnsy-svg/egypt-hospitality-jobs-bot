@@ -791,12 +791,12 @@ def drop_recent_urls(store, rows, days=14):
 
 
 def still_open_line(store, item):
-    """A role that comes back after the two-week window says so."""
+    """A role the channel already carried and shows again says it is still open."""
     try:
-        last = store.url_last_posted(item.get("url"))
+        seen = store.url_channel_posted(item.get("url"))
     except Exception:
-        last = None
-    return "\U0001F501 \u0644\u0633\u0647 \u0645\u0641\u062a\u0648\u062d\u0629 / Still open\n" if last else ""
+        seen = False
+    return "\U0001F501 \u0644\u0633\u0647 \u0645\u0641\u062a\u0648\u062d\u0629 / Still open\n" if seen else ""
 
 
 def within_days(value, days):
