@@ -76,3 +76,26 @@ rule from a habit.
   now leaves roles to the plan whenever the day still has a jobs slot ahead, so
   they arrive at the hours the owner set.
 
+
+- **A role is never repeated, and a jobs slot stays inside thirty days.** The
+  empty-slot repost (send the last role again rather than let the hour pass) is
+  gone: the operator's rule on 1 January is that a repeat is worse than an older
+  role. A planned jobs slot now only carries a role that has never been on the
+  channel, and only while the posting is at most `JOBS_SLOT_MAX_AGE_DAYS` (30)
+  old. When nothing qualifies the slot stays open and the log says so, instead
+  of repeating a role the channel and the subscribers already had.
+
+- **Every source says why it came back empty.** A source that answers 304, one
+  that fails to fetch, and one that lists roles none of which are new used to
+  read the same in the log: `0 new (0s)`. Now `LAST_NOTE` carries "not modified
+  since the last crawl", "fetch failed: ...", or "none new of N listed", and the
+  same note lands in `data/sources.json`. The owner asked for this on 31
+  December after forty LinkedIn runs of "0.0s" hid an HTTP 429.
+
+- **The freeze line explains the first batch.** Everything crawled before
+  `channel_since` (27 Dec 21:32 UTC) is backlog, and the free pacer only posts
+  backlog when it has no fresh item at all - which, with a fresh pool every day,
+  never happens. The 29 roles from the first crawl (accor 20, fourseasons 6,
+  hilton 3) never reached the channel for that reason, not because of the age
+  filter or a cap. The planned slots can still take them, and now do so in rank
+  order while they are inside thirty days.
