@@ -1628,8 +1628,12 @@ def run_plan(bot, store, config):
         else:
             renderer = render.render_job if kind == "jobs" else render.render_news
             if kind == "jobs" and jobs_posted_today(store) >= JOBS_CHANNEL_DAILY_CAP:
+                # The day's allowance is spent, so this slot is over: closing it
+                # keeps the state honest (1 Jan: the 20:00 slot sat open all
+                # evening and every run said "roles wait for the 20:00 slot").
                 log("plan: %s jobs slot skipped, %d roles already on the channel today" % (
                     entry.get("at"), JOBS_CHANNEL_DAILY_CAP))
+                entry["done"] = True
                 continue
             if kind == "market":
                 pending = [i for i in store.pending_channel("news", limit=500)
