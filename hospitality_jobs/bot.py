@@ -658,6 +658,10 @@ def crawl_jobs(store):
             fresh.append(row)
             picked += 1
         note = getattr(collector, "LAST_NOTE", "") or ""
+        if not note and not picked and found:
+            # The source answered fine and listed roles; none of them was new
+            # or fresh enough. Say that instead of a bare "0 new".
+            note = "none new of %d listed" % len(found)
         source_report[name] = {"state": "live", "found": len(found), "picked": picked,
                                "seconds": round(time.time() - started), "note": note[:120]}
         if note:
