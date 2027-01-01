@@ -1,11 +1,11 @@
 {
- "at": "2027-01-01T15:46:21+00:00",
+ "at": "2027-01-01T16:01:06+00:00",
  "sources": {
   "accor": {
    "state": "live",
    "found": 12,
    "picked": 0,
-   "seconds": 33,
+   "seconds": 16,
    "note": "none new of 12 listed"
   },
   "fourseasons": {
@@ -26,7 +26,7 @@
    "state": "live",
    "found": 5,
    "picked": 0,
-   "seconds": 0,
+   "seconds": 1,
    "note": "none new of 5 listed"
   },
   "sunrise": {
@@ -38,10 +38,10 @@
   },
   "marriott": {
    "state": "live",
-   "found": 3,
-   "picked": 2,
-   "seconds": 3,
-   "note": ""
+   "found": 1,
+   "picked": 0,
+   "seconds": 1,
+   "note": "none new of 1 listed"
   },
   "telegram": {
    "state": "live",
