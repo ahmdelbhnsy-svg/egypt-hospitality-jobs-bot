@@ -1,18 +1,18 @@
 {
- "at": "2027-01-01T09:46:03+00:00",
+ "at": "2027-01-01T10:01:06+00:00",
  "sources": {
   "accor": {
    "state": "live",
    "found": 15,
    "picked": 0,
-   "seconds": 16,
+   "seconds": 17,
    "note": "none new of 15 listed"
   },
   "fourseasons": {
    "state": "live",
    "found": 0,
    "picked": 0,
-   "seconds": 4,
+   "seconds": 3,
    "note": "fetched, nothing new for Egypt"
   },
   "hilton": {
@@ -26,7 +26,7 @@
    "state": "live",
    "found": 5,
    "picked": 0,
-   "seconds": 0,
+   "seconds": 1,
    "note": "none new of 5 listed"
   },
   "sunrise": {
@@ -47,7 +47,7 @@
    "state": "live",
    "found": 8,
    "picked": 0,
-   "seconds": 5,
+   "seconds": 6,
    "note": "none new of 8 listed"
   },
   "linkedin": {
