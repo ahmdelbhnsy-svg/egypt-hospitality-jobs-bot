@@ -299,15 +299,35 @@ def render_job(job, lang="both", contact=True):
     place_en = " · ".join(x for x in (city_en or "Egypt", posted_en) if x)
 
     url = (job.get("url") or "").strip()
+    email = (job.get("apply_email") or "").strip()
+    subject = (job.get("apply_subject") or "").strip()
+    depts_ar = (job.get("depts_ar") or "").strip()
+    depts_en = (job.get("depts_en") or "").strip()
 
+    if email:
+        # A post that takes CVs by email: the address is the application route,
+        # so it is written out, not hidden behind a link.
+        apply_ar = "\U0001F4E9 \u0627\u0628\u0639\u062a \u0627\u0644\u0640CV \u0639\u0644\u0649 %s" % email
+        apply_en = "\U0001F4E9 Email your CV to %s" % email
+        if subject:
+            apply_ar += " \u2014 \u0627\u0644\u0645\u0648\u0636\u0648\u0639: %s" % subject
+            apply_en += " \u2014 subject: %s" % subject
+    else:
+        apply_ar, apply_en = APPLY_AR, APPLY_EN
     link_ar = ('\U0001F517 <a href="%s">\u0642\u062f\u0651\u0645 \u0645\u0646 \u0647\u0646\u0627</a>' % escape(url)) if url else None
     link_en = ('\U0001F517 <a href="%s">Apply here</a>' % escape(url)) if url else None
     blocks = [
         (ar_head, en_head),
         (None, None),
         ("\U0001F4CD %s" % place_ar, "\U0001F4CD %s" % place_en),
+    ]
+    if depts_ar or depts_en:
+        blocks += [(None, None),
+                   ("\U0001F3F7\ufe0f %s" % (depts_ar or depts_en),
+                    "\U0001F3F7\ufe0f %s" % (depts_en or depts_ar))]
+    blocks += [
         (None, None),
-        (APPLY_AR, APPLY_EN),
+        (apply_ar, apply_en),
         (link_ar, link_en),
         (None, None),
         (hashtag_line(city), None),
@@ -467,6 +487,22 @@ def card_caption(item, kind="jobs", lang="both", contact=True):
     ar_line = " \u00b7 ".join(x for x in (city_ar(city) or "\u0645\u0635\u0631", posted_ar) if x)
     en_line = " \u00b7 ".join(x for x in (city or "Egypt", posted_en) if x)
     blocks = [("\U0001F4CD %s" % ar_line, "\U0001F4CD %s" % en_line)]
+    depts_ar = (item.get("depts_ar") or "").strip()
+    depts_en = (item.get("depts_en") or "").strip()
+    if depts_ar or depts_en:
+        blocks.append((None, None))
+        blocks.append(("\U0001F3F7\ufe0f %s" % (depts_ar or depts_en),
+                       "\U0001F3F7\ufe0f %s" % (depts_en or depts_ar)))
+    email = (item.get("apply_email") or "").strip()
+    if email:
+        subject = (item.get("apply_subject") or "").strip()
+        ar_mail = "\u2709\ufe0f %s" % email
+        en_mail = "\u2709\ufe0f %s" % email
+        if subject:
+            ar_mail += " \u2014 \u0627\u0644\u0645\u0648\u0636\u0648\u0639: %s" % subject
+            en_mail += " \u2014 subject: %s" % subject
+        blocks.append((None, None))
+        blocks.append((ar_mail, en_mail))
     url = (item.get("url") or "").strip()
     if url:
         blocks.append((None, None))

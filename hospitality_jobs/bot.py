@@ -768,7 +768,7 @@ KNOWN_BRANDS = (
     "st regis", "four seasons", "ihg", "intercontinental", "crowne plaza",
     "holiday inn", "radisson", "kempinski", "rotana", "rixos", "steigenberger",
     "jaz", "sunrise", "pickalbatros", "travco", "orascom", "iberotel", "hyatt",
-    "ritz", "conrad", "le m\u00e9ridien", "le meridien",
+    "ritz", "conrad", "le m\u00e9ridien", "le meridien", "emaar",
 )
 PAY_RE = re.compile(r"(راتب|salary|egp|جنيه|\$|usd|per month|شهري|\bpaid\b)", re.I)
 
@@ -939,7 +939,7 @@ def render_card(item, out_dir, kind="jobs"):
                     "--eyebrow", "Now hiring · %s" % (city or "Egypt"),
                     "--city-line", "%s · EGYPT" % (city.upper() or "EGYPT"),
                     "--employment-type", (item.get("employment_type") or "Full-time").strip(),
-                    "--cta", "Apply on the hotel careers page",
+                    "--cta", (item.get("cta") or "Apply on the hotel careers page"),
                     "--ar-eyebrow", "وظيفة جديدة في الضيافة",
                     "--ar-line", "مطلوب للعمل في %s" % (city_ar(city) or "مصر")]
     subprocess.run(command, check=True, timeout=CARD_TIMEOUT_SECONDS,
