@@ -52,6 +52,8 @@ CITY_AR = {
 
 # Only unambiguous, commonly used role names get an Arabic gloss.
 ROLE_AR = {
+    "multiple departments": "توظيف بعدة أقسام",
+    "all departments": "توظيف بعدة أقسام",
     "waiter": "ويتر",
     "waitress": "ويتر",
     "waiters": "ويتر",
