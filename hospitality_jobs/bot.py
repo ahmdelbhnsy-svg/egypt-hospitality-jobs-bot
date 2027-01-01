@@ -45,6 +45,11 @@ RAW_BASE = "https://raw.githubusercontent.com/%s/main/" % REPO_SLUG
 # The owner's rule, 29 Dec: three roles a day on the channel, at most eight in
 # anyone's private chat. Everything else stays in the pool and is sent on ask.
 JOBS_CHANNEL_DAILY_CAP = 3
+# A planned jobs slot only ever carries a role that never went out, and only
+# while the posting is this fresh. Owner's rule, 1 January: repeating a role is
+# worse than carrying an older one, so the empty-slot repost is gone and the
+# last slot of the day may take the best role that never went out, up to this.
+JOBS_SLOT_MAX_AGE_DAYS = 30
 DM_JOBS_DAILY_CAP = 8
 DM_DAILY_CAP = 13
 DM_GAP_MINUTES = 30
@@ -792,6 +797,12 @@ def still_open_line(store, item):
     except Exception:
         last = None
     return "\U0001F501 \u0644\u0633\u0647 \u0645\u0641\u062a\u0648\u062d\u0629 / Still open\n" if last else ""
+
+
+def within_days(value, days):
+    """True when a posting is at most `days` old. A missing date passes."""
+    age = days_ago(value)
+    return age is None or age <= days
 
 
 def role_rank(item):
@@ -1584,7 +1595,6 @@ def run_plan(bot, store, config):
             log("plan: %s %s waiting for the channel gap" % (entry.get("at"), entry.get("kind")))
             continue
         kind = entry.get("kind")
-        repost = False
         if config.dry_run or bot is None:
             log("DRY-RUN plan %s %s" % (entry.get("at"), kind))
             entry["done"] = True
@@ -1634,22 +1644,21 @@ def run_plan(bot, store, config):
                 pending.sort(key=role_rank)
                 if pending:
                     log("plan: no market story for %s, sending news instead" % entry.get("at"))
+            if kind == "jobs":
+                # Never a role older than the brand limit, even if it is the only
+                # one left: an old posting on the channel reads as a stale feed.
+                kept = [i for i in pending if within_days(i.get("posted_at"), JOBS_SLOT_MAX_AGE_DAYS)]
+                if pending and not kept:
+                    log("plan: %s every role left is older than %d days"
+                        % (entry.get("at"), JOBS_SLOT_MAX_AGE_DAYS))
+                pending = kept
             if not pending and kind == "jobs":
-                # The owner's rule for an empty slot: send the last role the
-                # channel carried rather than let the hour pass in silence.
-                # The channel only - the subscribers already had it once - and
-                # once a day, or three empty slots would repeat the same role
-                # three times (31 Dec: no new roles all morning).
-                if store.get_state("jobs_repost_day") == today:
-                    log("plan: %s has nothing new and the last role already went out today"
-                        % entry.get("at"))
-                    continue
-                pending = [store.latest_posted("jobs")]
-                pending = [i for i in pending if i]
-                if pending:
-                    repost = True
-                    store.set_state("jobs_repost_day", today)
-                    log("plan: %s has nothing new, re-sending the last role" % entry.get("at"))
+                # Owner's rule, 1 January: a role that already went out is never
+                # repeated, so an empty slot either takes the best role that
+                # never went out (the pool above) or stays open and says so.
+                log("plan: %s nothing that never went out is fresh enough - slot kept open"
+                    % entry.get("at"))
+                continue
             if not pending:
                 log("plan: nothing pending for %s at %s - slot kept open" % (kind, entry.get("at")))
                 continue
@@ -1717,13 +1726,10 @@ def run_plan(bot, store, config):
         store.set_state("channel_recent", json.dumps(recent[-60:], ensure_ascii=False))
         log("plan: posted %s for %s (message %s)" % (kind, entry.get("at"), mid))
         # The rule: whatever the channel got, the subscribers get in their DMs.
-        if repost:
-            log("plan: %s repost stays on the channel" % entry.get("at"))
-        else:
-            try:
-                dm_post(bot, store, config, out_kind, item, uid, renderer, contact)
-            except Exception as exc:  # a DM failure never unposts the channel
-                log("plan dm: %s" % exc)
+        try:
+            dm_post(bot, store, config, out_kind, item, uid, renderer, contact)
+        except Exception as exc:  # a DM failure never unposts the channel
+            log("plan dm: %s" % exc)
     save_plan(store, plan)
     return posted
 
