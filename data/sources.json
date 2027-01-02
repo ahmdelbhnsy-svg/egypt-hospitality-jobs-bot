@@ -1,11 +1,11 @@
 {
- "at": "2027-01-01T23:46:04+00:00",
+ "at": "2027-01-02T00:01:02+00:00",
  "sources": {
   "accor": {
    "state": "live",
    "found": 12,
    "picked": 0,
-   "seconds": 13,
+   "seconds": 14,
    "note": "none new of 12 listed"
   },
   "fourseasons": {
@@ -38,10 +38,10 @@
   },
   "marriott": {
    "state": "live",
-   "found": 1,
+   "found": 0,
    "picked": 0,
    "seconds": 1,
-   "note": "none new of 1 listed"
+   "note": "fetched, nothing new for Egypt"
   },
   "telegram": {
    "state": "live",
@@ -55,7 +55,7 @@
    "found": 0,
    "picked": 0,
    "seconds": 0,
-   "note": "skipped: rate limited at 00:01, off until tomorrow"
+   "note": "HTTP 429 for keyword hotel, off until tomorrow"
   }
  }
 }
