@@ -1204,6 +1204,35 @@ def planned_jobs_slot(store, now=None):
     return None
 
 
+def slot_due_soon(store, minutes=10, now=None):
+    """The next planned slot inside `minutes`, as (kind, at), or None.
+
+    The free loop used to fire a news item seconds before a slot was due and
+    then hold the slot for the whole thirty-minute gap (2 Jan: news at 13:31:22,
+    the 13:30 jobs slot pushed to 14:01). Anything due that soon belongs to the
+    plan, so the loop waits for it.
+    """
+    now = now or datetime.now(ZoneInfo("Africa/Cairo"))
+    today = now.strftime("%Y-%m-%d")
+    best = None
+    for entry in plan_entries(store):
+        if entry.get("done"):
+            continue
+        at = str(entry.get("at") or "")
+        if not at.startswith(today):
+            continue
+        try:
+            due = datetime.fromisoformat(at)
+        except ValueError:
+            continue
+        if due.tzinfo is None:
+            due = due.replace(tzinfo=ZoneInfo("Africa/Cairo"))
+        wait = (due - now).total_seconds() / 60.0
+        if -1 <= wait <= minutes and (best is None or wait < best[2]):
+            best = (entry.get("kind"), at[11:16], wait)
+    return (best[0], best[1]) if best else None
+
+
 def post_channel(bot, store, config, kind, limit, renderer):
     """Publish one item to the channel, paced and capped for the day."""
     if not config.channel:
@@ -1220,6 +1249,10 @@ def post_channel(bot, store, config, kind, limit, renderer):
         if slot:
             log("channel: roles wait for the %s slot" % slot)
             return 0
+    soon = slot_due_soon(store)
+    if soon:
+        log("channel: holding %s, the %s slot is due at %s" % (kind, soon[0], soon[1]))
+        return 0
     if kind == "jobs" and jobs_posted_today(store) >= JOBS_CHANNEL_DAILY_CAP:
         log("channel: %d roles today is the ceiling (%d), the rest stays in the pool" % (
             JOBS_CHANNEL_DAILY_CAP, jobs_posted_today(store)))
