@@ -844,7 +844,10 @@ def dm_budget(store, kind=None):
     count = int(store.get_state("dm_count") or 0)
     if store.get_state("dm_day") != today:
         count = 0
-    cap = DM_JOBS_DAILY_CAP if kind == "jobs" else DM_DAILY_CAP
+    # One counter for every subscriber DM, two ceilings: the jobs feed stops at
+    # DM_JOBS_DAILY_CAP, everything together at DM_DAILY_CAP. The counter is
+    # shared, so room is what both ceilings leave.
+    cap = min(DM_JOBS_DAILY_CAP if kind == "jobs" else DM_DAILY_CAP, DM_DAILY_CAP)
     gap = 10 ** 6
     last = store.get_state("dm_last_at") or ""
     if last:
@@ -853,6 +856,12 @@ def dm_budget(store, kind=None):
         except ValueError:
             gap = 10 ** 6
     return today, max(0, cap - count), gap
+
+
+def dm_used_today(store, today):
+    """How many subscriber DM batches went out today, from the shared counter."""
+    count = int(store.get_state("dm_count") or 0)
+    return 0 if store.get_state("dm_day") != today else count
 
 
 def channel_gap_ok(store, minutes):
@@ -1408,8 +1417,13 @@ def broadcast_feed(bot, store, config, kind, limit, renderer):
                 else:
                     log("%s: send to %s failed: %s" % (kind, chat_id, exc))
     store.mark_broadcast(uids)
+    # Count what actually went out. The old line rebuilt the day's count from
+    # the room left under the *total* ceiling even when the jobs ceiling was the
+    # one that answered, so two job DMs pushed the counter to 12 of 13 and the
+    # feed then sat at "cap reached" for the rest of the day (2 Jan: 08:36).
+    used = dm_used_today(store, today)
     store.set_state("dm_day", today)
-    store.set_state("dm_count", DM_DAILY_CAP - room + len(pending))
+    store.set_state("dm_count", used + len(pending))
     store.set_state("dm_last_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
     log("%s: %d items to %d subscribers" % (kind, len(pending), delivered))
     return len(pending)
