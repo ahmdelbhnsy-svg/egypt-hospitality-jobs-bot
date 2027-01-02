@@ -1,11 +1,11 @@
 {
- "at": "2027-01-02T08:46:23+00:00",
+ "at": "2027-01-02T09:01:22+00:00",
  "sources": {
   "accor": {
    "state": "live",
    "found": 12,
    "picked": 0,
-   "seconds": 34,
+   "seconds": 33,
    "note": "none new of 12 listed"
   },
   "fourseasons": {
@@ -19,7 +19,7 @@
    "state": "live",
    "found": 0,
    "picked": 0,
-   "seconds": 12,
+   "seconds": 11,
    "note": "fetched, nothing new for Egypt"
   },
   "rotana": {
