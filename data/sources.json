@@ -1,11 +1,11 @@
 {
- "at": "2027-01-02T10:01:03+00:00",
+ "at": "2027-01-02T10:16:30+00:00",
  "sources": {
   "accor": {
    "state": "live",
    "found": 12,
    "picked": 0,
-   "seconds": 13,
+   "seconds": 16,
    "note": "none new of 12 listed"
   },
   "fourseasons": {
@@ -24,10 +24,10 @@
   },
   "rotana": {
    "state": "live",
-   "found": 5,
+   "found": 0,
    "picked": 0,
-   "seconds": 0,
-   "note": "none new of 5 listed"
+   "seconds": 2,
+   "note": "fetch failed: https://apply.workable.com/api/v1/widget/accounts/rotana-hotels?details=true -> HTTP 429"
   },
   "sunrise": {
    "state": "live",
@@ -47,7 +47,7 @@
    "state": "live",
    "found": 7,
    "picked": 0,
-   "seconds": 5,
+   "seconds": 6,
    "note": "none new of 7 listed"
   },
   "linkedin": {
