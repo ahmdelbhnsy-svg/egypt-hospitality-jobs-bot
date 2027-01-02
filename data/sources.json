@@ -1,5 +1,5 @@
 {
- "at": "2027-01-02T06:00:59+00:00",
+ "at": "2027-01-02T06:16:03+00:00",
  "sources": {
   "accor": {
    "state": "live",
@@ -12,7 +12,7 @@
    "state": "live",
    "found": 0,
    "picked": 0,
-   "seconds": 3,
+   "seconds": 4,
    "note": "fetched, nothing new for Egypt"
   },
   "hilton": {
@@ -26,7 +26,7 @@
    "state": "live",
    "found": 5,
    "picked": 0,
-   "seconds": 1,
+   "seconds": 0,
    "note": "none new of 5 listed"
   },
   "sunrise": {
