@@ -1,11 +1,11 @@
 {
- "at": "2027-01-02T12:01:17+00:00",
+ "at": "2027-01-02T12:16:04+00:00",
  "sources": {
   "accor": {
    "state": "live",
    "found": 12,
    "picked": 0,
-   "seconds": 27,
+   "seconds": 15,
    "note": "none new of 12 listed"
   },
   "fourseasons": {
@@ -19,14 +19,14 @@
    "state": "live",
    "found": 0,
    "picked": 0,
-   "seconds": 11,
+   "seconds": 12,
    "note": "fetched, nothing new for Egypt"
   },
   "rotana": {
    "state": "live",
    "found": 5,
    "picked": 0,
-   "seconds": 0,
+   "seconds": 1,
    "note": "none new of 5 listed"
   },
   "sunrise": {
@@ -40,14 +40,14 @@
    "state": "live",
    "found": 1,
    "picked": 0,
-   "seconds": 1,
+   "seconds": 2,
    "note": "none new of 1 listed"
   },
   "telegram": {
    "state": "live",
    "found": 7,
    "picked": 0,
-   "seconds": 5,
+   "seconds": 6,
    "note": "none new of 7 listed"
   },
   "linkedin": {
